@@ -1,0 +1,2651 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>REAL DRIVE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width:100%; height:100%; overflow:hidden; background:#15110C;
+    font-family:'Barlow Condensed', sans-serif;
+    touch-action:none; user-select:none;
+  }
+  #stage { position:relative; width:100vw; height:100vh; overflow:hidden; }
+  canvas { display:block; width:100%; height:100%; touch-action:none; }
+
+  .hud {
+    position:absolute; top:0; left:0; right:0;
+    display:flex; justify-content:space-between; align-items:flex-start;
+    padding: max(14px, env(safe-area-inset-top)) 16px 0 16px;
+    pointer-events:none; z-index:5;
+  }
+  .hud-box { text-align:left; }
+  .hud-box.right { text-align:right; }
+  .hud-label {
+    font-size:11px; letter-spacing:0.18em; color:#C7BCA6; opacity:0.75;
+    font-weight:600; text-transform:uppercase;
+  }
+  .hud-value {
+    font-family:'Rajdhani', sans-serif; font-weight:700; font-size:30px; color:#F5EFE2;
+    letter-spacing:0.02em; line-height:1.05;
+    text-shadow: 0 0 12px rgba(255,90,31,0.35);
+  }
+  .hud-value span { font-size:15px; color:#FF6B28; margin-left:3px; }
+  .hud-value.cash { color:#C4FF4D; text-shadow: 0 0 12px rgba(196,255,77,0.35); }
+  .hud-value.cash.neg { color:#FF5A5A; text-shadow: 0 0 12px rgba(255,90,90,0.35); }
+  .hud-sub { font-size:11px; color:#8A8071; margin-top:1px; }
+
+  .hint {
+    position:absolute; bottom:max(22px, env(safe-area-inset-bottom)); left:0; right:0;
+    text-align:center; color:#8A8071; font-size:13px; letter-spacing:0.08em;
+    z-index:5; pointer-events:none;
+  }
+
+  .healthWrap {
+    position:absolute; top:70px; left:16px; right:16px; z-index:5; pointer-events:none;
+  }
+  .healthLabel {
+    font-size:10px; letter-spacing:0.18em; color:#C7BCA6; opacity:0.7;
+    font-weight:600; text-transform:uppercase; margin-bottom:4px;
+  }
+  .healthBar {
+    width:100%; height:8px; border-radius:4px; background:#241E16;
+    overflow:hidden; box-shadow: inset 0 1px 3px rgba(0,0,0,0.4);
+  }
+  .healthFill {
+    height:100%; width:100%; border-radius:4px;
+    background:linear-gradient(90deg,#FF8A3D,#FF6B28);
+    transition: background 0.2s ease;
+  }
+  .healthFill.low { background:linear-gradient(90deg,#FF3D3D,#C2231F); }
+
+  .flash {
+    position:absolute; inset:0; background:#FF2A1F; opacity:0; pointer-events:none; z-index:7;
+  }
+  .flash.hit { animation: flashHit 0.28s ease-out; }
+  .flash.gain { background:#C4FF4D; }
+  .flash.gain.hit { animation: flashGain 0.3s ease-out; }
+  @keyframes flashHit { 0%{ opacity:0.38; } 100%{ opacity:0; } }
+  @keyframes flashGain { 0%{ opacity:0.24; } 100%{ opacity:0; } }
+
+  .callout {
+    position:absolute; top:108px; left:0; transform:translateX(-50%) scale(0.5);
+    width:38px; height:38px; border-radius:50%;
+    background:#FF6B28; color:#151008;
+    font-family:'Rajdhani',sans-serif; font-weight:700; font-size:22px;
+    display:flex; align-items:center; justify-content:center;
+    opacity:0; transition: opacity 0.12s ease, transform 0.12s ease;
+    z-index:6; pointer-events:none;
+    box-shadow: 0 0 0 4px rgba(255,90,31,0.25), 0 4px 14px rgba(0,0,0,0.45);
+  }
+  .callout.show { opacity:1; transform:translateX(-50%) scale(1); animation: warnPulse 0.5s ease-in-out infinite; }
+  @keyframes warnPulse {
+    0%, 100% { box-shadow: 0 0 0 4px rgba(255,90,31,0.25), 0 4px 14px rgba(0,0,0,0.45); }
+    50% { box-shadow: 0 0 0 9px rgba(255,90,31,0.12), 0 4px 14px rgba(0,0,0,0.45); }
+  }
+
+  .overlay {
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center;
+    background:radial-gradient(ellipse at 50% 30%, rgba(43,38,32,0.92), rgba(9,8,6,0.97));
+    z-index:10; padding:24px;
+  }
+  .hidden { display:none !important; }
+
+  .eyebrow {
+    font-size:13px; letter-spacing:0.3em; color:#FF6B28; font-weight:700;
+    text-transform:uppercase; margin-bottom:10px;
+  }
+  .title {
+    font-family:'Rajdhani',sans-serif; font-weight:700; color:#F5EFE2;
+    font-size:56px; line-height:0.95; letter-spacing:0.01em; margin-bottom:8px;
+  }
+  .title .accent { color:#FF6B28; }
+  .subtitle {
+    color:#C7BCA6; font-size:19px; font-weight:500; max-width:340px; margin-bottom:34px;
+    line-height:1.4;
+  }
+  .btn {
+    font-family:'Rajdhani', sans-serif; font-weight:700; font-size:22px; letter-spacing:0.08em;
+    color:#151008; background:#FF6B28; border:none; padding:15px 46px;
+    border-radius:4px; text-transform:uppercase; cursor:pointer;
+    box-shadow: 0 6px 0 #A83911, 0 10px 20px rgba(0,0,0,0.35);
+    transition: transform 0.06s ease;
+  }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #A83911, 0 4px 10px rgba(0,0,0,0.3); }
+
+  .stats-row {
+    display:flex; gap:36px; margin-bottom:30px;
+  }
+  .stat { text-align:center; }
+  .stat .num {
+    font-family:'Rajdhani',sans-serif; font-weight:700; font-size:38px; color:#F5EFE2;
+  }
+  .stat .num.pos { color:#C4FF4D; }
+  .stat .num.negv { color:#FF5A5A; }
+  .stat .lbl {
+    font-size:12px; letter-spacing:0.16em; color:#8A8071; text-transform:uppercase; margin-top:2px;
+  }
+  .newbest { color:#C4FF4D !important; }
+
+  .calcBox {
+    width:100%; max-width:280px; margin-bottom:20px;
+    background:rgba(255,255,255,0.04); border-radius:6px; padding:12px 16px;
+  }
+  .calcRow {
+    display:flex; justify-content:space-between; align-items:center;
+    font-size:14px; color:#C7BCA6; padding:3px 0;
+  }
+  .calcVal {
+    font-family:'Rajdhani',sans-serif; font-weight:700; font-size:16px; color:#F5EFE2;
+  }
+  .calcVal.pos { color:#8FD65B; }
+  .calcVal.negv { color:#FF7A6A; }
+  .calcTotal {
+    margin-top:6px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.12);
+    font-size:15px; color:#F5EFE2; font-weight:600;
+  }
+  .calcTotal .calcVal { font-size:19px; }
+
+  .legend {
+    position:absolute; bottom:max(16px, env(safe-area-inset-bottom)); left:16px; right:16px;
+    display:flex; justify-content:center; gap:14px; flex-wrap:wrap;
+    font-size:11px; color:#8A8071; z-index:5;
+  }
+  .legend span.pos { color:#8FD65B; }
+  .legend span.negv { color:#FF7A6A; }
+
+  .legendOverlay { padding-top: max(24px, env(safe-area-inset-top)); padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+  .legendHeader { margin-bottom: 12px; }
+  .legendList {
+    width:100%; max-width:480px; flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch;
+    display:flex; flex-direction:column; gap:8px; padding-bottom:14px;
+  }
+  .legendGroup-title {
+    font-size:11px; letter-spacing:0.18em; color:#FF6B28; font-weight:700;
+    text-transform:uppercase; margin:10px 0 2px; text-align:left;
+  }
+  .legendItem {
+    display:flex; align-items:center; gap:12px;
+    background:rgba(255,255,255,0.04); border-radius:6px; padding:9px 12px;
+    text-align:left;
+  }
+  .legendSwatch {
+    width:44px; height:44px; border-radius:8px; flex-shrink:0;
+    background:rgba(255,255,255,0.05);
+  }
+  .legendInfo { flex:1; min-width:0; }
+  .legendName {
+    font-family:'Rajdhani',sans-serif; font-weight:700; font-size:16px; color:#F5EFE2;
+  }
+  .legendNote {
+    font-size:11.5px; color:#8A8071; margin-top:1px;
+  }
+  .legendStats { display:flex; gap:8px; flex-shrink:0; font-size:11px; text-align:right; }
+  .legendStat { display:flex; flex-direction:column; align-items:flex-end; }
+  .legendStat .v { font-family:'Rajdhani',sans-serif; font-weight:700; font-size:13px; }
+  .legendStat .v.dmg { color:#FF8A6A; }
+  .legendStat .v.pos { color:#8FD65B; }
+  .legendStat .v.negv { color:#FF7A6A; }
+  .legendStat .v.heal { color:#8FD65B; }
+  .legendStat .k { font-size:9px; color:#6B6255; letter-spacing:0.06em; }
+
+  .linkBtn {
+    margin-top:14px; background:none; border:none; color:#8A8071;
+    font-family:'Barlow Condensed',sans-serif; font-size:14px; letter-spacing:0.06em;
+    text-decoration:underline; cursor:pointer;
+  }
+  .overBtnRow {
+    display:flex; gap:22px; margin-top:2px;
+  }
+  .overBtnRow .linkBtn { margin-top:12px; }
+
+  .muteBtn {
+    position:absolute; bottom:max(20px, env(safe-area-inset-bottom)); right:16px;
+    z-index:8; width:36px; height:36px; border-radius:50%;
+    background:rgba(255,255,255,0.08); border:none; color:#F5EFE2; font-size:16px;
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+    padding:0;
+  }
+  .muteBtn.muted { color:#8A8071; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game"></canvas>
+
+  <div class="hud">
+    <div class="hud-box">
+      <div class="hud-label">所持金</div>
+      <div class="hud-value cash" id="cashVal">¥0</div>
+      <div class="hud-sub" id="distVal">0m</div>
+    </div>
+    <div class="hud-box right">
+      <div class="hud-label">Speed</div>
+      <div class="hud-value" id="spdVal">000<span>km/h</span></div>
+    </div>
+  </div>
+
+  <div class="healthWrap">
+    <div class="healthLabel">Damage</div>
+    <div class="healthBar"><div class="healthFill" id="healthFill"></div></div>
+  </div>
+
+  <div class="flash" id="flash"></div>
+  <div class="callout" id="callout">!</div>
+
+  <div class="overlay" id="startScreen">
+    <div class="eyebrow">Night Stage &mdash; SS1</div>
+    <div class="title">REAL<br><span class="accent">DRIVE</span></div>
+    <div class="subtitle">操作方法：左右にスワイプすると、車と人生が左右します</div>
+    <button class="btn" id="startBtn">Start Stage</button>
+    <button class="linkBtn" id="legendBtn">図鑑を見る</button>
+  </div>
+
+  <div class="overlay hidden legendOverlay" id="legendScreen">
+    <div class="legendHeader">
+      <div class="eyebrow" style="margin-bottom:2px;">Field Guide</div>
+      <div class="title" style="font-size:30px; margin-bottom:0;">図鑑</div>
+    </div>
+    <div class="legendList" id="legendList"></div>
+    <button class="btn" id="legendBackBtn">戻る</button>
+  </div>
+
+  <div class="overlay hidden" id="overScreen">
+    <div class="eyebrow">Crashed</div>
+    <div class="title" style="font-size:44px;">STAGE<br><span class="accent">OVER</span></div>
+    <div class="calcBox">
+      <div class="calcRow"><span>拾ったお金</span><span class="calcVal" id="calcPickup">¥0</span></div>
+      <div class="calcRow"><span>懸賞金</span><span class="calcVal" id="calcBounty">¥0</span></div>
+      <div class="calcRow"><span>賠償金</span><span class="calcVal" id="calcCompensation">¥0</span></div>
+      <div class="calcRow"><span>慰謝料</span><span class="calcVal" id="calcConsolation">¥0</span></div>
+      <div class="calcRow"><span>走行ボーナス</span><span class="calcVal" id="calcDriveBonus">¥0</span></div>
+      <div class="calcRow calcTotal"><span>所持金</span><span class="calcVal" id="calcTotal">¥0</span></div>
+    </div>
+    <div class="stats-row">
+      <div class="stat"><div class="num" id="finalCash">¥0</div><div class="lbl">最終所持金</div></div>
+      <div class="stat"><div class="num" id="bestCash">¥0</div><div class="lbl">Best</div></div>
+    </div>
+    <button class="btn" id="retryBtn">Retry</button>
+    <div class="overBtnRow">
+      <button class="linkBtn" id="titleBtn">タイトルへ</button>
+      <button class="linkBtn" id="overLegendBtn">図鑑を見る</button>
+    </div>
+  </div>
+
+  <div class="hint" id="hint">タップ＆ドラッグでステア</div>
+  <button id="muteBtn" class="muteBtn" aria-label="Mute">🔊</button>
+</div>
+
+<script>
+(function(){
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+
+  if(!CanvasRenderingContext2D.prototype.roundRect){
+    CanvasRenderingContext2D.prototype.roundRect = function(x,y,w,h,r){
+      this.beginPath();
+      this.moveTo(x+r,y);
+      this.arcTo(x+w,y,x+w,y+h,r);
+      this.arcTo(x+w,y+h,x,y+h,r);
+      this.arcTo(x,y+h,x,y,r);
+      this.arcTo(x,y,x+w,y,r);
+      this.closePath();
+    };
+  }
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  let W, H;
+  function resize(){
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // Car sits higher up so there's room below for cars overtaking from behind
+  function carY(){ return H * 0.70; }
+
+  // ---------- Game state ----------
+  const STATE = { READY:'ready', PLAYING:'playing', CRASHED:'crashed' };
+  let state = STATE.READY;
+  let bestCash = 0;
+
+  const cashVal = document.getElementById('cashVal');
+  const distVal = document.getElementById('distVal');
+  const spdVal = document.getElementById('spdVal');
+  const callout = document.getElementById('callout');
+  const startScreen = document.getElementById('startScreen');
+  const overScreen = document.getElementById('overScreen');
+  const finalCashEl = document.getElementById('finalCash');
+  const bestCashEl = document.getElementById('bestCash');
+  const hint = document.getElementById('hint');
+  const healthFill = document.getElementById('healthFill');
+  const flashEl = document.getElementById('flash');
+
+  // damage dealt to player, and the money change (fault-based) per obstacle type
+  const DAMAGE = { cone:2, rock:22, car:26, slowcar:26, truck:38, fastcar:24, ped_child:6, ped_adult:9, ped_elderly:9, bear:30, megatruck:65, shark:34, float_adult:9, float_child:6, excavator:32, rabbit:8 };
+  const MONEY  = { coin:100, bill:1000, diamond:5000, car:-3000, slowcar:-3000, truck:6000, fastcar:4000, ped_child:-12000, ped_adult:-9000, ped_elderly:-6000, bear:12000, shark:15000, float_adult:-9000, float_child:-12000, excavator:-5000 };
+  const PED_TYPES = ['ped_child','ped_adult','ped_elderly'];
+  const FLOAT_PED_TYPES = ['float_adult','float_child'];
+  const HEAL   = { repair:42 };
+
+  function fmtMoney(n){
+    const sign = n < 0 ? '-' : '';
+    return sign + '¥' + Math.abs(Math.round(n)).toLocaleString();
+  }
+
+  function roadBounds(){
+    const roadW = Math.min(W * 0.78, 460);
+    const left = (W - roadW) / 2;
+    return { left, right: left + roadW, width: roadW };
+  }
+
+  let car, obstacles, particles, dust, floaters;
+  let cash, totalPickup, totalBounty, totalCompensation, totalConsolation, totalDriveBonus, distance, speed, baseSpeed, elapsed, spawnTimer, fastCarTimer, diamondPressure, crosswalkTimer, repairTimer, bearTimer, megaTruckTimer, floodTimer, bumpyTimer, meadowTimer;
+  let pointerActive = false;
+  let scrollY = 0;
+  let shakeTime = 0, shakeMag = 0;
+
+  function resetGame(){
+    const rb = roadBounds();
+    car = {
+      x: (rb.left + rb.right)/2,
+      targetX: (rb.left + rb.right)/2,
+      w: 34, h: 54,
+      hp: 100, maxHp: 100, invuln: 0,
+      inFlood: false, inBumpy: false, inMeadow: false,
+      bumpyPhase: 0, bounceKick: 0, lastSteerDir: 0
+    };
+    obstacles = [];
+    particles = [];
+    dust = [];
+    floaters = [];
+    cash = 0;
+    totalPickup = 0;
+    totalBounty = 0;
+    totalCompensation = 0;
+    totalConsolation = 0;
+    totalDriveBonus = 0;
+    distance = 0;
+    baseSpeed = 155;
+    speed = baseSpeed;
+    elapsed = 0;
+    spawnTimer = 0.9;
+    fastCarTimer = 3.8;
+    diamondPressure = 0;
+    crosswalkTimer = 5.5;
+    repairTimer = 9 + Math.random()*4;
+    bearTimer = 13 + Math.random()*7;
+    megaTruckTimer = 12 + Math.random()*7;
+    floodTimer = 12 + Math.random()*6;
+    bumpyTimer = 9 + Math.random()*5;
+    meadowTimer = 11 + Math.random()*6;
+    scrollY = 0;
+    shakeTime = 0;
+    updateHealthUI();
+    updateCashUI();
+  }
+
+  function updateHealthUI(){
+    const pct = Math.max(0, car.hp / car.maxHp * 100);
+    healthFill.style.width = pct + '%';
+    healthFill.classList.toggle('low', pct <= 30);
+  }
+  function updateCashUI(){
+    cashVal.textContent = fmtMoney(cash);
+    cashVal.classList.toggle('neg', cash < 0);
+  }
+
+  // ---------- Input ----------
+  function setPointer(clientX){
+    const rb = roadBounds();
+    const minX = rb.left + car.w*0.6;
+    const maxX = rb.right - car.w*0.6;
+    car.targetX = Math.max(minX, Math.min(maxX, clientX));
+  }
+  canvas.addEventListener('pointerdown', (e)=>{
+    pointerActive = true;
+    if(state === STATE.PLAYING) setPointer(e.clientX);
+  });
+  canvas.addEventListener('pointermove', (e)=>{
+    if(pointerActive && state === STATE.PLAYING) setPointer(e.clientX);
+  });
+  window.addEventListener('pointerup', ()=>{ pointerActive = false; });
+
+  let keyDir = 0;
+  window.addEventListener('keydown', (e)=>{
+    if(e.key === 'ArrowLeft' || e.key === 'a') keyDir = -1;
+    if(e.key === 'ArrowRight' || e.key === 'd') keyDir = 1;
+  });
+  window.addEventListener('keyup', (e)=>{
+    if((e.key === 'ArrowLeft' || e.key === 'a') && keyDir === -1) keyDir = 0;
+    if((e.key === 'ArrowRight' || e.key === 'd') && keyDir === 1) keyDir = 0;
+  });
+
+  // ---------- Spawning ----------
+  function spawnCluster(){
+    const rb = roadBounds();
+    const gapW = Math.max(90, car.w * 2.6 - Math.min(elapsed*1.1, 40));
+    const gapCenter = rb.left + gapW/2 + Math.random() * Math.max(1, rb.width - gapW);
+    const gapL = gapCenter - gapW/2;
+    const gapR = gapCenter + gapW/2;
+
+    const bigChance = Math.min(0.24, 0.05 + elapsed*0.0028);
+    const slowChance = Math.min(0.18, 0.04 + elapsed*0.0024);
+    let bigUsed = false, slowUsed = false;
+
+    if(gapL - rb.left > 20){
+      spawnBlock(rb.left - 24, gapL);
+    }
+    if(rb.right - gapR > 20){
+      spawnBlock(gapR, rb.right + 24);
+    }
+
+    function spawnBlock(xMin, xMax){
+      let forced = null;
+      if(!bigUsed && (xMax-xMin) > 76 && Math.random() < bigChance){ forced = 'truck'; bigUsed = true; }
+      else if(!slowUsed && (xMax-xMin) > 60 && Math.random() < slowChance){ forced = 'slowcar'; slowUsed = true; }
+      const obs = makeObstacle(xMin, xMax, forced);
+      if(!obs) return; // thinned out on the open road (rocks/cones only)
+      obstacles.push(obs);
+
+      // occasionally tuck a money pickup just behind a cone, rewarding a risky punch-through
+      if(obs.type === 'cone' && Math.random() < 0.55){
+        const pType = Math.random() < 0.2 ? 'bill' : 'coin';
+        obstacles.push(makePickup(obs.x, obs.y - 46, pType));
+      }
+    }
+
+    // scatter a little loose money in the open gap sometimes
+    if(Math.random() < 0.5){
+      const n = 1 + Math.floor(Math.random()*3);
+      for(let i=0;i<n;i++){
+        const px = gapL + 14 + Math.random()*Math.max(1, gapW-28);
+        const pType = Math.random() < 0.12 ? 'bill' : 'coin';
+        obstacles.push(makePickup(px, -100 - Math.random()*160, pType));
+      }
+    }
+  }
+
+  function makeObstacle(xMin, xMax, forcedType){
+    const types = ['rock','rock','cone','cone','car'];
+    const type = forcedType || types[Math.floor(Math.random()*types.length)];
+    // thin out plain rocks/cones on the open road a bit (bumpy-zone cones are untouched — separate spawner)
+    if(!forcedType && (type === 'rock' || type === 'cone') && Math.random() < 0.28){
+      return null;
+    }
+    let w = type==='truck' ? 58 : type==='slowcar' ? 40 : type==='car' ? 40 : type==='rock' ? 46 : 22;
+    w = Math.min(w, Math.max(24, xMax - xMin));
+    const x = xMin + Math.random()*Math.max(1,(xMax - xMin - w));
+    const h = type==='truck' ? 88 : type==='slowcar' ? 56 : type==='car' ? 58 : type==='rock' ? 34 : 26;
+
+    let diamond = false;
+    if(type === 'rock'){
+      diamondPressure += 1;
+      const chance = diamondPressure / 5; // trends toward ~1-in-5, but irregular
+      if(Math.random() < chance){ diamond = true; diamondPressure = 0; }
+    }
+
+    // whatever xMin/xMax say, make sure at least ~60% of the object still overlaps the
+    // drivable road — otherwise a small object (like a cone) can spill fully onto the
+    // sidewalk and become impossible to actually hit
+    const rbCheck = roadBounds();
+    let cx = x + w/2;
+    cx = Math.max(rbCheck.left + w*0.1, Math.min(rbCheck.right - w*0.1, cx));
+    cx = Math.max(w/2+4, Math.min(W-w/2-4, cx));
+
+    return {
+      x: cx, y: -100 - Math.random()*40, w, h,
+      type, diamond, hit:false, passed:false, pickup:false
+    };
+  }
+
+  function makePickup(x, y, type){
+    const w = type === 'bill' ? 26 : type === 'repair' ? 22 : 16;
+    const h = type === 'bill' ? 16 : type === 'repair' ? 22 : 16;
+    return { x, y, w, h, type, pickup:true, hit:false, passed:false };
+  }
+
+  function spawnFastCar(){
+    const rb = roadBounds();
+    const w = 40, h = 58;
+    const x = rb.left + w/2 + 10 + Math.random() * Math.max(1, rb.width - w - 20);
+    obstacles.push({
+      x, y: H + 70, w, h, type:'fastcar', hit:false, passed:false, pickup:false
+    });
+  }
+
+  function spawnCrosswalk(){
+    const rb = roadBounds();
+    const y = -110;
+    // people don't wade across a flooded street, and there's no crosswalk out in a meadow
+    const conflict = obstacles.some(o => o.type === 'flood' || o.type === 'meadow');
+    if(conflict) return false;
+    obstacles.push({
+      x: (rb.left+rb.right)/2, y, w: rb.width, h: 52,
+      type:'crosswalk', decorative:true, hit:false, passed:false, pickup:false
+    });
+    const roll = Math.random();
+    const count = roll < 0.55 ? 1 : roll < 0.85 ? 2 : 3;
+    for(let i=0;i<count;i++){
+      const fromLeft = Math.random() < 0.5;
+      const ageRoll = Math.random();
+      const age = ageRoll < 0.55 ? 'ped_adult' : ageRoll < 0.8 ? 'ped_elderly' : 'ped_child';
+      const h = age === 'ped_child' ? 15 : age === 'ped_elderly' ? 21 : 22;
+      const speedRange = age === 'ped_child' ? [70,100] : age === 'ped_elderly' ? [34,52] : [58,84];
+      obstacles.push({
+        x: Math.max(12, Math.min(W-12, fromLeft ? rb.left - 26 : rb.right + 26)),
+        y: y + (Math.random()-0.5)*20,
+        w: age === 'ped_child' ? 11 : 14, h,
+        type: age, dirX: fromLeft ? 1 : -1,
+        speedX: speedRange[0] + Math.random()*(speedRange[1]-speedRange[0]),
+        step: Math.random()*10,
+        hit:false, passed:false, pickup:false
+      });
+    }
+    return true;
+  }
+
+  function spawnRepair(){
+    const rb = roadBounds();
+    const x = rb.left + 30 + Math.random() * Math.max(1, rb.width - 60);
+    obstacles.push(makePickup(x, -100 - Math.random()*60, 'repair'));
+  }
+
+  function spawnBear(){
+    const rb = roadBounds();
+    // bears move at a constant speed while flood zones scroll at the car's own (variable) speed,
+    // so a simple spawn-time distance check isn't enough to keep them apart over time —
+    // just don't spawn a standalone bear at all while any flood zone is currently active
+    const conflict = obstacles.some(o => o.type === 'flood');
+    if(conflict) return false;
+    const x = rb.left + rb.width*0.3 + Math.random()*rb.width*0.4;
+    obstacles.push({
+      x, y: -120, w: 44, h: 48, type:'bear',
+      targetX: x, wanderTimer: 0.6 + Math.random()*0.8, step: Math.random()*10, facing: 1,
+      hit:false, passed:false, pickup:false
+    });
+    return true;
+  }
+
+  function spawnMegaTruck(){
+    const rb = roadBounds();
+    const w = 92, h = 140;
+    const x = rb.left + w/2 + 10 + Math.random() * Math.max(1, rb.width - w - 20);
+    const obs = { x, y: -190, w, h, type:'megatruck', hit:false, passed:false, pickup:false };
+    obstacles.push(obs);
+    warnIncoming(obs.x);
+  }
+
+  function spawnFlood(){
+    const rb = roadBounds();
+    const y = -220;
+    const h = 190 + Math.random()*280; // 190 is the shortest a flooded stretch gets; can run much longer
+    // don't overlap a bear, meadow, an existing bumpy patch, or a crosswalk (people don't wade
+    // through floods) — bears drift at a fixed speed so a narrow spawn-time window isn't reliable
+    const conflict = obstacles.some(o => o.type === 'bear' || o.type === 'meadow' || o.type === 'bumpy' || o.type === 'crosswalk');
+    if(conflict) return false;
+    obstacles.push({
+      x: (rb.left+rb.right)/2, y, w: rb.width, h,
+      type:'flood', decorative:true, hit:false, passed:false, pickup:false
+    });
+
+    const yTop = y - h/2 + 20, yBottom = y + h/2 - 20;
+    const randY = () => yTop + Math.random()*(yBottom-yTop);
+    const randX = () => rb.left + 24 + Math.random()*(rb.width-48);
+
+    // a shark cruising the flooded stretch
+    if(Math.random() < 0.6){
+      const sx = randX();
+      obstacles.push({
+        x: sx, y: randY(), w: 40, h: 22, type:'shark',
+        targetX: sx, wanderTimer: 0.6+Math.random()*0.8, step: Math.random()*10, facing: 1,
+        hit:false, passed:false, pickup:false
+      });
+    }
+
+    // people who paddled out on inner tubes, at the worst possible time
+    const floatCount = 1 + (Math.random() < 0.5 ? 1 : 0);
+    for(let i=0;i<floatCount;i++){
+      const type = Math.random() < 0.35 ? 'float_child' : 'float_adult';
+      obstacles.push({
+        x: randX(), y: randY(), w: type==='float_child'?20:24, h: type==='float_child'?20:24,
+        type, dirX: Math.random()<0.5?1:-1, step: Math.random()*10,
+        hit:false, passed:false, pickup:false
+      });
+    }
+
+    // knocked-over cones bobbing sideways in the water
+    const coneCount = 2 + Math.floor(Math.random()*3);
+    for(let i=0;i<coneCount;i++){
+      obstacles.push({
+        x: randX(), y: randY(), w: 26, h: 18, type:'cone', floating:true, step: Math.random()*10,
+        hit:false, passed:false, pickup:false
+      });
+    }
+    return true;
+  }
+
+  function spawnBumpy(){
+    const rb = roadBounds();
+    const y = -220;
+    const conflict = obstacles.some(o => (o.type === 'meadow' || o.type === 'flood') && Math.abs(o.y - y) < 300);
+    if(conflict) return false;
+    const h = 170 + Math.random()*260; // 170 is the shortest patch; longer stretches are common too
+    const spots = [];
+    const n = Math.round((8 + Math.floor(Math.random()*5)) * (h/170));
+    for(let i=0;i<n;i++){
+      spots.push({ rx:(Math.random()-0.5)*0.85, ry:(Math.random()-0.5)*0.94, r: 6+Math.random()*8 });
+    }
+    obstacles.push({
+      x: (rb.left+rb.right)/2, y, w: rb.width, h,
+      type:'bumpy', decorative:true, spots, hit:false, passed:false, pickup:false
+    });
+
+    const yTop = y - h/2 + 20, yBottom = y + h/2 - 20;
+    const randY = () => yTop + Math.random()*(yBottom-yTop);
+    const randX = () => rb.left + 20 + Math.random()*(rb.width-40);
+
+    // extra warning cones through the rough patch
+    const coneCount = 3 + Math.floor(Math.random()*3);
+    for(let i=0;i<coneCount;i++){
+      obstacles.push({ x: randX(), y: randY(), w: 22, h: 26, type:'cone', hit:false, passed:false, pickup:false });
+    }
+
+    // an abandoned excavator, parked mid-lane
+    if(Math.random() < 0.75){
+      obstacles.push({
+        x: randX(), y: randY(), w: 52, h: 60, type:'excavator',
+        hit:false, passed:false, pickup:false
+      });
+    }
+    return true;
+  }
+
+  function spawnMeadow(){
+    const rb = roadBounds();
+    const y = -220;
+    const conflict = obstacles.some(o => (o.type === 'flood' || o.type === 'bumpy' || o.type === 'crosswalk') && Math.abs(o.y - y) < 300);
+    if(conflict) return false;
+    const h = 200 + Math.random()*300; // a peaceful stretch, sometimes a very long one
+
+    obstacles.push({
+      x: (rb.left+rb.right)/2, y, w: rb.width, h,
+      type:'meadow', decorative:true, hit:false, passed:false, pickup:false
+    });
+
+    const yTop = y - h/2 + 20, yBottom = y + h/2 - 20;
+    const randY = () => yTop + Math.random()*(yBottom-yTop);
+    const randX = () => rb.left + 24 + Math.random()*(rb.width-48);
+
+    // bears out enjoying the field
+    const bearCount = 2 + Math.floor(Math.random()*2);
+    for(let i=0;i<bearCount;i++){
+      const bx = randX();
+      obstacles.push({
+        x: bx, y: randY(), w: 44, h: 48, type:'bear',
+        targetX: bx, wanderTimer: 0.6+Math.random()*0.8, step: Math.random()*10, facing: 1,
+        hit:false, passed:false, pickup:false
+      });
+    }
+
+    // rabbits everywhere, hopping in cross directions
+    const rabbitCount = 5 + Math.floor(Math.random()*4);
+    for(let i=0;i<rabbitCount;i++){
+      const ry = randY();
+      obstacles.push({
+        x: randX(), y: ry, w: 16, h: 16, type:'rabbit', homeY: ry,
+        hopState:'idle', hopTimer: Math.random()*0.6, hopProgress:0, facing:1, step: Math.random()*10,
+        hit:false, passed:false, pickup:false
+      });
+    }
+    return true;
+  }
+
+  function warnIncoming(x){
+    callout.style.left = x + 'px';
+    callout.classList.add('show');
+    clearTimeout(warnIncoming._t);
+    warnIncoming._t = setTimeout(()=> callout.classList.remove('show'), 650);
+    sfxWarn();
+  }
+
+  // ---------- Sound (synthesized, no audio files) ----------
+  const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+  let actx = null;
+  let muted = false;
+  let reverbNode = null, reverbWetGain = null;
+
+  function ensureAudio(){
+    if(!AudioCtxClass) return null;
+    if(!actx) actx = new AudioCtxClass();
+    if(actx.state === 'suspended') actx.resume();
+    return actx;
+  }
+
+  function createImpulseResponse(ac, duration, decay){
+    const rate = ac.sampleRate;
+    const length = Math.floor(rate * duration);
+    const impulse = ac.createBuffer(2, length, rate);
+    for(let ch=0; ch<2; ch++){
+      const data = impulse.getChannelData(ch);
+      for(let i=0;i<length;i++){
+        data[i] = (Math.random()*2 - 1) * Math.pow(1 - i/length, decay);
+      }
+    }
+    return impulse;
+  }
+
+  function ensureReverb(){
+    const ac = ensureAudio();
+    if(!ac) return null;
+    if(!reverbNode){
+      reverbNode = ac.createConvolver();
+      reverbNode.buffer = createImpulseResponse(ac, 2.0, 2.4);
+      reverbWetGain = ac.createGain();
+      reverbWetGain.gain.value = 1;
+      reverbNode.connect(reverbWetGain).connect(ac.destination);
+    }
+    return reverbNode;
+  }
+
+  // reverbSend: 0-1, how much of this tone bleeds into the lingering reverb tail
+  function playTone(freq, duration, type, startGain, delay, reverbSend){
+    if(muted) return;
+    const ac = ensureAudio();
+    if(!ac) return;
+    const t0 = ac.currentTime + (delay || 0);
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, t0);
+    gain.gain.setValueAtTime(startGain || 0.15, t0);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    if(reverbSend){
+      const rv = ensureReverb();
+      if(rv){
+        const send = ac.createGain();
+        send.gain.value = reverbSend;
+        gain.connect(send).connect(rv);
+      }
+    }
+    osc.start(t0);
+    osc.stop(t0 + duration + 0.02);
+  }
+
+  function noiseBurst(duration, gainVal, reverbSend){
+    if(muted) return;
+    const ac = ensureAudio();
+    if(!ac) return;
+    const size = Math.max(1, Math.floor(ac.sampleRate * duration));
+    const buffer = ac.createBuffer(1, size, ac.sampleRate);
+    const data = buffer.getChannelData(0);
+    for(let i=0;i<size;i++){ data[i] = (Math.random()*2-1) * (1 - i/size); }
+    const src = ac.createBufferSource();
+    src.buffer = buffer;
+    const gain = ac.createGain();
+    gain.gain.setValueAtTime(gainVal, ac.currentTime);
+    src.connect(gain).connect(ac.destination);
+    if(reverbSend){
+      const rv = ensureReverb();
+      if(rv){
+        const send = ac.createGain();
+        send.gain.value = reverbSend;
+        gain.connect(send).connect(rv);
+      }
+    }
+    src.start();
+  }
+
+  // Reward sounds: brighter, a touch longer, and sent into the reverb tail so they
+  // bloom and linger instead of cutting off flat — that's most of the "satisfying" feel.
+  //
+  // They also combo: rewards landing within COMBO_WINDOW of each other climb through 5 stages.
+  // Each stage is both higher-pitched AND a longer little run of notes — a plain two-note
+  // "チロン" at stage 1, building up to a full sparkly "チロリリン♪" flourish at stage 5.
+  // A pause, or a monetary loss, resets it back to the start.
+  let comboStage = 0, comboLastTime = -999;
+  const COMBO_WINDOW = 1.3;
+  const COMBO_RATIOS = [1, 1.125, 1.25, 1.5, 2.0];
+  const COMBO_NOTE_COUNTS = [2, 3, 4, 5, 6];
+  const PENTA = [1, 1.125, 1.25, 1.5, 1.667, 2.0]; // pleasant major-pentatonic-ish steps
+
+  function bumpCombo(){
+    const now = actx ? actx.currentTime : performance.now()/1000;
+    comboStage = (now - comboLastTime > COMBO_WINDOW) ? 0 : Math.min(4, comboStage + 1);
+    comboLastTime = now;
+    return comboStage;
+  }
+
+  // baseFreq/type/gain give the sound its character; the combo stage decides how ornate
+  // the little run of notes on top of it gets. `opts` lets a sound stay crisp/percussive
+  // (coins) instead of blooming into a lush bell run (bills, repairs, bigger payouts).
+  function playRewardFlourish(baseFreq, type, gain, reverbSend, opts){
+    opts = opts || {};
+    const stage = bumpCombo();
+    const rootRatio = COMBO_RATIOS[stage];
+    const n = COMBO_NOTE_COUNTS[stage];
+    const stepTime = Math.max(opts.minStep ?? 0.034, (opts.baseStep ?? 0.066) - stage*(opts.stepDecay ?? 0.007));
+    // short percussive attack so it still reads as a clean "get" even at stage 1
+    playTone(baseFreq*rootRatio*0.9, opts.attackDur ?? 0.05, opts.attackType ?? 'square', gain*(opts.attackMult ?? 0.55), 0, reverbSend*0.35);
+    for(let i=0;i<n;i++){
+      const freq = baseFreq * rootRatio * PENTA[i % PENTA.length];
+      const dur = (opts.noteDur ?? 0.12) + i*(opts.noteDurStep ?? 0.016);
+      const g = gain * (1 - i*0.05) * (0.85 + stage*0.05);
+      playTone(freq, dur, type, g, 0.045 + i*stepTime, reverbSend + i*(opts.reverbStep ?? 0.03));
+    }
+  }
+
+  // Coins stay a crisp, chiptune-y "ping" — higher-pitched square wave, tight timing,
+  // short notes, modest reverb — so the combo run never drowns out the classic coin snap.
+  function sfxCoin(){
+    playRewardFlourish(1046, 'square', 0.13, 0.2, {
+      minStep: 0.028, baseStep: 0.048, stepDecay: 0.004,
+      noteDur: 0.065, noteDurStep: 0.006,
+      attackDur: 0.032, attackMult: 0.85, reverbStep: 0.012
+    });
+  }
+  function sfxBill(){ playRewardFlourish(660, 'triangle', 0.17, 0.4); }
+  function sfxRepair(){ playRewardFlourish(440, 'sine', 0.18, 0.42); }
+  function sfxMoneyGain(){ playRewardFlourish(784, 'sine', 0.15, 0.42); }
+  function sfxMoneyLoss(){
+    comboLastTime = -999; // a loss breaks the streak
+    playTone(300, 0.16, 'triangle', 0.11, 0, 0.1);
+    playTone(180, 0.22, 'sine', 0.1, 0.07, 0.14);
+  }
+  function sfxHit(big){
+    noiseBurst(big ? 0.35 : 0.16, big ? 0.32 : 0.2, big ? 0.3 : 0.12);
+    playTone(big ? 90 : 140, big ? 0.32 : 0.14, 'sawtooth', big ? 0.22 : 0.14, 0, big ? 0.25 : 0.1);
+  }
+  // A dry, bright, satisfying little "pop" — cones barely matter now (2 damage), so this
+  // should feel more like a pleasant bounce than an impact. Clean sine tones, no reverb.
+  function sfxCone(){
+    playTone(880, 0.03, 'sine', 0.2, 0, 0);
+    playTone(660, 0.07, 'sine', 0.15, 0.03, 0);
+    playTone(920, 0.12, 'sine', 0.11, 0.09, 0);
+  }
+  // A short pitch-swooping "voice" for people and animals — not a real cry, just a quick
+  // vocal-shaped blip (bandpassed sawtooth with a falling pitch bend) so it reads as a yelp.
+  function playYelp(baseFreq, duration, gain, reverbSend){
+    if(muted) return;
+    const ac = ensureAudio();
+    if(!ac) return;
+    const t0 = ac.currentTime;
+    const osc = ac.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(baseFreq*1.3, t0);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(40, baseFreq*0.65), t0+duration);
+    const filter = ac.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = baseFreq;
+    filter.Q.value = 3.2;
+    const gainNode = ac.createGain();
+    gainNode.gain.setValueAtTime(gain, t0);
+    gainNode.gain.exponentialRampToValueAtTime(0.0001, t0+duration);
+    osc.connect(filter).connect(gainNode).connect(ac.destination);
+    if(reverbSend){
+      const rv = ensureReverb();
+      if(rv){ const send = ac.createGain(); send.gain.value = reverbSend; gainNode.connect(send).connect(rv); }
+    }
+    osc.start(t0);
+    osc.stop(t0+duration+0.02);
+  }
+  // A short, punchy "oof!" — a clean sine tone snapping sharply downward in pitch (like a
+  // classic cartoon impact grunt), plus a touch of noise for texture. Deliberately not
+  // built from sawtooth or a resonant filter, so it can't come out sounding like a buzz.
+  function playOof(baseFreq, duration, gain, reverbSend){
+    if(muted) return;
+    const ac = ensureAudio();
+    if(!ac) return;
+    const t0 = ac.currentTime;
+
+    const osc = ac.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(baseFreq*2.1, t0);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(50, baseFreq*0.55), t0 + duration*0.65);
+    const oscGain = ac.createGain();
+    oscGain.gain.setValueAtTime(gain, t0);
+    oscGain.gain.exponentialRampToValueAtTime(0.0001, t0+duration);
+    osc.connect(oscGain).connect(ac.destination);
+    if(reverbSend){
+      const rv = ensureReverb();
+      if(rv){ const send = ac.createGain(); send.gain.value = reverbSend*0.6; oscGain.connect(send).connect(rv); }
+    }
+    osc.start(t0);
+    osc.stop(t0+duration+0.02);
+
+    // brief breathy texture under the tone
+    const size = Math.max(1, Math.floor(ac.sampleRate*duration*0.5));
+    const buf = ac.createBuffer(1, size, ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for(let i=0;i<size;i++){ data[i] = (Math.random()*2-1) * (1 - i/size); }
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    const noiseGain = ac.createGain();
+    noiseGain.gain.setValueAtTime(gain*0.3, t0);
+    src.connect(noiseGain).connect(ac.destination);
+    src.start(t0);
+  }
+  const OOF_PARAMS = {
+    ped_child:   [480, 0.1,  0.17, 0.18],
+    ped_adult:   [260, 0.13, 0.18, 0.16],
+    ped_elderly: [200, 0.16, 0.16, 0.18],
+    float_child: [480, 0.11, 0.17, 0.2],
+    float_adult: [260, 0.14, 0.17, 0.18],
+  };
+  function sfxOof(type){
+    const p = OOF_PARAMS[type] || [260, 0.13, 0.17, 0.18];
+    playOof(p[0], p[1], p[2], p[3]);
+  }
+
+  const YELP_PARAMS = {
+    rabbit: [760, 0.1, 0.14, 0.16],
+  };
+  function sfxYelp(type){
+    const p = YELP_PARAMS[type] || [300, 0.18, 0.15, 0.2];
+    playYelp(p[0], p[1], p[2], p[3]);
+  }
+
+  // A rougher, longer, more agonized cry for the bigger animals — two slightly detuned
+  // voices sliding from high to low, like a real death-cry trope, not just a quick yelp.
+  function playDeathCry(baseFreq, duration, gain, reverbSend){
+    if(muted) return;
+    const ac = ensureAudio();
+    if(!ac) return;
+    const t0 = ac.currentTime;
+    [0, -8].forEach(detune=>{
+      const osc = ac.createOscillator();
+      osc.type = 'sawtooth';
+      osc.detune.setValueAtTime(detune*10, t0);
+      osc.frequency.setValueAtTime(baseFreq*1.6, t0);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(35, baseFreq*0.32), t0+duration);
+      const filter = ac.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = baseFreq*1.15;
+      filter.Q.value = 2.6;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(gain*0.7, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0+duration);
+      osc.connect(filter).connect(g).connect(ac.destination);
+      if(reverbSend){
+        const rv = ensureReverb();
+        if(rv){ const send = ac.createGain(); send.gain.value = reverbSend; g.connect(send).connect(rv); }
+      }
+      osc.start(t0);
+      osc.stop(t0+duration+0.02);
+    });
+  }
+  const DEATHCRY_PARAMS = {
+    bear:  [180, 0.42, 0.24, 0.32],
+    shark: [520, 0.32, 0.2, 0.34],
+  };
+  function sfxDeathCry(type){
+    const p = DEATHCRY_PARAMS[type] || [200, 0.36, 0.2, 0.3];
+    playDeathCry(p[0], p[1], p[2], p[3]);
+  }
+
+  function sfxCrash(){
+    noiseBurst(0.5, 0.3, 0.4);
+    playTone(80, 0.6, 'sawtooth', 0.22, 0, 0.3);
+    playTone(55, 0.9, 'sine', 0.18, 0.15, 0.5);
+  }
+  function sfxWarn(){
+    playTone(1000, 0.08, 'square', 0.1);
+    playTone(1000, 0.08, 'square', 0.1, 0.14);
+  }
+  function sfxClick(){
+    playTone(520, 0.06, 'square', 0.07);
+  }
+
+  // ---------- BGM: a simple, driving bass + kick loop, now with a chord progression and lead hook ----------
+  // "リード1" — the approved bass tone patch (sine sub + softened, warmly-filtered saw). Keep this
+  // blend as the reference/default; future patch variants should be compared against this one.
+  function playBassNote(freq, t0, dur){
+    if(muted) return;
+    const ac = ensureAudio();
+    if(!ac) return;
+
+    // clean sine sub carries the body of the note
+    const sub = ac.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.value = freq;
+    const subGain = ac.createGain();
+    subGain.gain.setValueAtTime(0.0001, t0);
+    subGain.gain.linearRampToValueAtTime(0.095, t0+0.008);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+    sub.connect(subGain).connect(ac.destination);
+    sub.start(t0); sub.stop(t0+dur+0.02);
+
+    // a softer, warmly-filtered saw underneath adds just enough edge without the raw buzz
+    const osc = ac.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = freq;
+    const filter = ac.createBiquadFilter();
+    filter.type = 'lowpass'; filter.frequency.value = 620; filter.Q.value = 0.6;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(0.07, t0+0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+    osc.connect(filter).connect(g).connect(ac.destination);
+    const rv = ensureReverb();
+    if(rv){ const send = ac.createGain(); send.gain.value = 0.08; g.connect(send).connect(rv); }
+    osc.start(t0); osc.stop(t0+dur+0.02);
+  }
+  // "リード2" — an alternative bass patch: a filtered square with a fast downward filter sweep,
+  // giving a punchier, plucky "acid bass" character instead of Lead 1's smooth roundness.
+  function playBassNote2(freq, t0, dur){
+    if(muted) return;
+    const ac = ensureAudio();
+    if(!ac) return;
+    const osc = ac.createOscillator();
+    osc.type = 'square';
+    osc.frequency.value = freq;
+    const filter = ac.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1600, t0);
+    filter.frequency.exponentialRampToValueAtTime(280, t0+dur*0.7);
+    filter.Q.value = 4;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(0.14, t0+0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0+dur*0.85);
+    osc.connect(filter).connect(g).connect(ac.destination);
+    osc.start(t0); osc.stop(t0+dur+0.02);
+  }
+  function playKick(t0){
+    if(muted) return;
+    const ac = ensureAudio();
+    if(!ac) return;
+    const osc = ac.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(150, t0);
+    osc.frequency.exponentialRampToValueAtTime(45, t0+0.12);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.2, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0+0.18);
+    osc.connect(g).connect(ac.destination);
+    osc.start(t0); osc.stop(t0+0.2);
+  }
+  function playHat(t0){
+    if(muted) return;
+    const ac = ensureAudio();
+    if(!ac) return;
+    const size = Math.max(1, Math.floor(ac.sampleRate*0.03));
+    const buf = ac.createBuffer(1, size, ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for(let i=0;i<size;i++){ data[i] = (Math.random()*2-1) * (1-i/size); }
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    const filter = ac.createBiquadFilter();
+    filter.type = 'highpass'; filter.frequency.value = 6000;
+    const g = ac.createGain();
+    g.gain.value = 0.035;
+    src.connect(filter).connect(g).connect(ac.destination);
+    src.start(t0);
+  }
+  // A bright little hook riding on top of the bass, outlining each chord as it changes.
+  // "リード1" hook: soft triangle, lands sparsely on the off-beats.
+  function playLead(freq, t0, dur){
+    if(muted) return;
+    const ac = ensureAudio();
+    if(!ac) return;
+    const osc = ac.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.value = freq;
+    const filter = ac.createBiquadFilter();
+    filter.type = 'lowpass'; filter.frequency.value = 3600;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(0.1, t0+0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+    osc.connect(filter).connect(g).connect(ac.destination);
+    const rv = ensureReverb();
+    if(rv){ const send = ac.createGain(); send.gain.value = 0.22; g.connect(send).connect(rv); }
+    osc.start(t0); osc.stop(t0+dur+0.02);
+  }
+  // "リード2" hook: same bass/rhythm underneath, but the hook itself is a brighter, more piercing
+  // square wave with a busier, more syncopated melodic contour — a different flavor of hook only.
+  function playLead2(freq, t0, dur){
+    if(muted) return;
+    const ac = ensureAudio();
+    if(!ac) return;
+    const osc = ac.createOscillator();
+    osc.type = 'square';
+    osc.frequency.value = freq;
+    const filter = ac.createBiquadFilter();
+    filter.type = 'lowpass'; filter.frequency.value = 3200; filter.Q.value = 1.2;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(0.075, t0+0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+    osc.connect(filter).connect(g).connect(ac.destination);
+    const rv = ensureReverb();
+    if(rv){ const send = ac.createGain(); send.gain.value = 0.2; g.connect(send).connect(rv); }
+    osc.start(t0); osc.stop(t0+dur+0.02);
+  }
+  // "リード3" hook: a bright, plucky sawtooth with a fast downward filter sweep, played as a
+  // rising arpeggio run rather than syncopated stabs — a third distinct hook flavor.
+  function playLead3(freq, t0, dur){
+    if(muted) return;
+    const ac = ensureAudio();
+    if(!ac) return;
+    const osc = ac.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = freq;
+    const filter = ac.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(3600, t0);
+    filter.frequency.exponentialRampToValueAtTime(900, t0+dur);
+    filter.Q.value = 2;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(0.075, t0+0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0+dur*0.9);
+    osc.connect(filter).connect(g).connect(ac.destination);
+    const rv = ensureReverb();
+    if(rv){ const send = ac.createGain(); send.gain.value = 0.18; g.connect(send).connect(rv); }
+    osc.start(t0); osc.stop(t0+dur+0.02);
+  }
+  // "リード4" hook: two slightly detuned sines (a soft chorus/bell shimmer), longer sustain,
+  // spaced-out descending notes — a calmer, more atmospheric contrast to リード2/3's brightness.
+  function playLead4(freq, t0, dur){
+    if(muted) return;
+    const ac = ensureAudio();
+    if(!ac) return;
+    [0, 6].forEach(detune=>{
+      const osc = ac.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      osc.detune.value = detune;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(0.08, t0+0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0+dur*1.4);
+      osc.connect(g).connect(ac.destination);
+      const rv = ensureReverb();
+      if(rv){ const send = ac.createGain(); send.gain.value = 0.3; g.connect(send).connect(rv); }
+      osc.start(t0); osc.stop(t0+dur*1.4+0.02);
+    });
+  }
+  // "リード5" hook: layered sawtooth + detuned square, punchy fast-decay "stab" hits on
+  // syncopated strong beats — brassier and more aggressive than any of the others.
+  function playLead5(freq, t0, dur){
+    if(muted) return;
+    const ac = ensureAudio();
+    if(!ac) return;
+    [['sawtooth',0], ['square',6]].forEach(([type,detune])=>{
+      const osc = ac.createOscillator();
+      osc.type = type;
+      osc.frequency.value = freq;
+      osc.detune.value = detune;
+      const filter = ac.createBiquadFilter();
+      filter.type = 'lowpass'; filter.frequency.value = 2600; filter.Q.value = 1.5;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(0.05, t0+0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0+dur*0.6);
+      osc.connect(filter).connect(g).connect(ac.destination);
+      osc.start(t0); osc.stop(t0+dur+0.02);
+    });
+  }
+
+  const BGM_BPM = 128;
+  const BGM_ROOT = 110; // A2 — low enough to feel driving, high enough for phone speakers to reproduce
+  // A minor, 4-bar loop: i - VII - VI - VII (Am - G - F - G), a familiar, energetic progression
+  const BGM_PROGRESSION = [0, -2, -4, -2]; // semitone offsets from the root, one per bar
+  const CHORD_MULT = [1, 1.1892, 1.4983, 2]; // root, minor third, fifth, octave — the notes of the minor chord
+
+  // 16 steps per bar (16th notes): 1 = root, 1.5 = a fifth up, 0 = rest — a simple, upbeat pulse
+  const BGM_BASS = [1,0,1,0,1,0,1.5,0, 1,0,1,0,1.5,0,1,0];
+  const BGM_KICK = [0,4,8,12];
+  const BGM_HAT   = [2,6,10,14];
+  // リード1 hook pattern: sparse, lands on select off-beats
+  const BGM_LEAD = [-1,-1,2,-1, -1,-1,3,-1, -1,-1,1,-1, -1,-1,3,2];
+  // リード2 hook pattern: busier and more syncopated, a different melodic contour
+  const BGM_LEAD2 = [-1,3,-1,2, -1,-1,1,3, -1,2,-1,3, -1,-1,0,-1];
+  // リード3 hook pattern: a rising arpeggio run (root-3rd-5th-octave), twice per bar
+  const BGM_LEAD3 = [-1,-1,-1,-1, 0,1,2,3, -1,-1,-1,-1, 0,1,2,3];
+  // リード4 hook pattern: one descending note per beat, lots of space between notes
+  const BGM_LEAD4 = [3,-1,-1,-1, 2,-1,-1,-1, 1,-1,-1,-1, 0,-1,-1,-1];
+  // リード5 hook pattern: punchy syncopated stabs
+  const BGM_LEAD5 = [0,-1,-1,2, -1,-1,3,-1, 0,-1,-1,2, -1,-1,3,-1];
+
+  let bgmTimer = null, bgmStep = 0, bgmBar = 0;
+
+
+  function bgmRootFreq(){
+    const semis = BGM_PROGRESSION[bgmBar % BGM_PROGRESSION.length];
+    return BGM_ROOT * Math.pow(2, semis/12);
+  }
+
+  // Random hook rotation: every 4 bars (one full chord-progression cycle), pick a new
+  // lead variant so the BGM keeps moving through リード1〜5 rather than sticking to one.
+  const LEAD_VARIANTS = [
+    { fn: playLead,  pattern: BGM_LEAD },
+    { fn: playLead2, pattern: BGM_LEAD2 },
+    { fn: playLead3, pattern: BGM_LEAD3 },
+    { fn: playLead4, pattern: BGM_LEAD4 },
+    { fn: playLead5, pattern: BGM_LEAD5 },
+  ];
+  let currentLeadVariant = LEAD_VARIANTS[0];
+  function pickRandomLeadVariant(){
+    // fully random — repeats allowed, so リード1 can come right back around after its own 4 bars
+    const idx = Math.floor(Math.random()*LEAD_VARIANTS.length);
+    currentLeadVariant = LEAD_VARIANTS[idx];
+  }
+
+  function bgmTick(){
+    const ac = ensureAudio();
+    if(!ac) return;
+    const stepDur = 60/BGM_BPM/4;
+    const t0 = ac.currentTime + 0.02;
+    const root = bgmRootFreq();
+    const val = BGM_BASS[bgmStep];
+    if(val > 0) playBassNote(root*val, t0, stepDur*0.85); // bass stays on リード1's tone
+    if(BGM_KICK.includes(bgmStep)) playKick(t0);
+    if(BGM_HAT.includes(bgmStep)) playHat(t0);
+    const leadIdx = currentLeadVariant.pattern[bgmStep];
+    if(leadIdx >= 0) currentLeadVariant.fn(root * CHORD_MULT[leadIdx] * 2, t0, stepDur*1.3); // an octave above the bass
+
+    bgmStep++;
+    if(bgmStep >= BGM_BASS.length){
+      bgmStep = 0;
+      bgmBar++;
+      if(bgmBar % 4 === 0) pickRandomLeadVariant();
+    }
+  }
+  function startBGM(){
+    stopBGM();
+    ensureAudio();
+    bgmStep = 0;
+    bgmBar = 0;
+    pickRandomLeadVariant();
+    bgmTick();
+    bgmTimer = setInterval(bgmTick, (60/BGM_BPM/4)*1000);
+  }
+  function stopBGM(){
+    if(bgmTimer){ clearInterval(bgmTimer); bgmTimer = null; }
+  }
+
+  // ---------- Engine drone (continuous, speed-linked) ----------
+  let engineOsc = null, engineGain = null, engineFilter = null;
+  let roadNoiseSrc = null, roadNoiseGain = null, roadNoiseFilter = null;
+
+  function createLoopNoiseBuffer(duration){
+    const ac = ensureAudio();
+    if(!ac) return null;
+    const size = Math.floor(ac.sampleRate * duration);
+    const buffer = ac.createBuffer(1, size, ac.sampleRate);
+    const data = buffer.getChannelData(0);
+    for(let i=0;i<size;i++){ data[i] = Math.random()*2 - 1; }
+    return buffer;
+  }
+
+  function startEngine(){
+    const ac = ensureAudio();
+    if(!ac) return;
+    stopEngine();
+
+    engineOsc = ac.createOscillator();
+    engineOsc.type = 'sawtooth';
+    engineOsc.frequency.value = 55;
+    engineFilter = ac.createBiquadFilter();
+    engineFilter.type = 'lowpass';
+    engineFilter.frequency.value = 500;
+    engineGain = ac.createGain();
+    engineGain.gain.value = 0.001;
+    engineGain.gain.linearRampToValueAtTime(muted ? 0.0001 : 0.035, ac.currentTime + 0.3);
+    engineOsc.connect(engineFilter).connect(engineGain).connect(ac.destination);
+    engineOsc.start();
+
+    const noiseBuffer = createLoopNoiseBuffer(2);
+    roadNoiseSrc = ac.createBufferSource();
+    roadNoiseSrc.buffer = noiseBuffer;
+    roadNoiseSrc.loop = true;
+    roadNoiseFilter = ac.createBiquadFilter();
+    roadNoiseFilter.type = 'bandpass';
+    roadNoiseFilter.frequency.value = 700;
+    roadNoiseFilter.Q.value = 0.7;
+    roadNoiseGain = ac.createGain();
+    roadNoiseGain.gain.value = 0.012;
+    roadNoiseSrc.connect(roadNoiseFilter).connect(roadNoiseGain).connect(ac.destination);
+    roadNoiseSrc.start();
+  }
+
+  function stopEngine(){
+    if(engineOsc){ try{ engineGain.gain.linearRampToValueAtTime(0.0001, actx.currentTime+0.15); engineOsc.stop(actx.currentTime+0.16); }catch(e){} engineOsc=null; }
+    if(roadNoiseSrc){ try{ roadNoiseGain.gain.linearRampToValueAtTime(0.0001, actx.currentTime+0.15); roadNoiseSrc.stop(actx.currentTime+0.16); }catch(e){} roadNoiseSrc=null; }
+  }
+
+  // Road noise (and a bit of the engine tone) shift character with the surface the car is on:
+  // muffled and low in water, rattly and louder over bumps, hushed on grass, normal otherwise.
+  function updateEngine(curSpeed){
+    if(!engineOsc || !actx) return;
+    const freq = 50 + curSpeed * 0.6;
+    engineOsc.frequency.setTargetAtTime(freq, actx.currentTime, 0.1);
+    if(muted){
+      engineGain.gain.setTargetAtTime(0.0001, actx.currentTime, 0.1);
+      if(roadNoiseGain) roadNoiseGain.gain.setTargetAtTime(0.0001, actx.currentTime, 0.1);
+      return;
+    }
+    const g = 0.03 + Math.min(0.045, curSpeed * 0.0002);
+    engineGain.gain.setTargetAtTime(g, actx.currentTime, 0.1);
+
+    let roadFreq = 700, roadQ = 0.7, roadMult = 1, engineLpf = 500;
+    if(car && car.inFlood){ roadFreq = 300; roadQ = 0.5; roadMult = 1.35; engineLpf = 260; }
+    else if(car && car.inBumpy){ roadFreq = 950; roadQ = 1.6; roadMult = 1.7; engineLpf = 650; }
+    else if(car && car.inMeadow){ roadFreq = 480; roadQ = 0.35; roadMult = 0.45; engineLpf = 500; }
+
+    if(engineFilter) engineFilter.frequency.setTargetAtTime(engineLpf, actx.currentTime, 0.2);
+    if(roadNoiseFilter){
+      roadNoiseFilter.frequency.setTargetAtTime(roadFreq, actx.currentTime, 0.15);
+      roadNoiseFilter.Q.setTargetAtTime(roadQ, actx.currentTime, 0.15);
+    }
+    if(roadNoiseGain){
+      const baseRoadGain = 0.008 + Math.min(0.02, curSpeed*0.00008);
+      roadNoiseGain.gain.setTargetAtTime(baseRoadGain * roadMult, actx.currentTime, 0.1);
+    }
+  }
+
+  // ---------- Effects ----------
+  function spawnBurst(x,y,color){
+    for(let i=0;i<10;i++){
+      particles.push({
+        x, y, vx:(Math.random()-0.5)*220, vy:(Math.random()-0.5)*220 - 60,
+        life:1, r: 2+Math.random()*2, color: color || '#FFD9A8'
+      });
+    }
+  }
+  function floaterY(){ return H * 0.26; } // fixed high anchor so a dragging thumb never covers the popup
+
+  function spawnFloater(x,y,text,color){
+    floaters.push({ x, y, text, color, life:1 });
+  }
+  function flashScreen(gain){
+    flashEl.classList.remove('hit','gain');
+    void flashEl.offsetWidth;
+    flashEl.classList.toggle('gain', !!gain);
+    flashEl.classList.add('hit');
+  }
+
+  // ---------- Hit / pickup resolution ----------
+  function moneyCategory(type){
+    if(type==='coin' || type==='bill') return 'pickup';
+    if(type==='bear' || type==='shark') return 'bounty';
+    if(type==='car' || type==='slowcar' || type==='truck' || type==='fastcar' || type==='megatruck') return 'compensation';
+    if(PED_TYPES.includes(type) || FLOAT_PED_TYPES.includes(type)) return 'consolation';
+    return null;
+  }
+  function trackMoney(type, money, diamond){
+    const cat = diamond ? 'pickup' : moneyCategory(type);
+    if(cat === 'pickup') totalPickup += money;
+    else if(cat === 'bounty') totalBounty += money;
+    else if(cat === 'compensation') totalCompensation += money;
+    else if(cat === 'consolation') totalConsolation += money;
+  }
+
+  function applyHit(o){
+    o.hit = true;
+    const dmg = DAMAGE[o.type] || 0;
+    const money = o.diamond ? MONEY.diamond : (MONEY[o.type] || 0);
+    car.hp = Math.max(0, car.hp - dmg);
+    car.invuln = 1.0;
+    shakeTime = 0.28; shakeMag = (o.type === 'megatruck') ? 22 : (o.type === 'truck') ? 16 : 10;
+    updateHealthUI();
+    flashScreen(money > 0);
+    spawnBurst(o.x, carY(), o.diamond ? '#BFEFFF' : '#FFD9A8');
+    if(o.type === 'cone'){
+      sfxCone();
+    } else if(OOF_PARAMS[o.type]){
+      sfxOof(o.type);
+    } else if(DEATHCRY_PARAMS[o.type]){
+      sfxDeathCry(o.type);
+    } else if(YELP_PARAMS[o.type]){
+      sfxYelp(o.type);
+    } else if(o.type === 'megatruck'){
+      sfxHit(true);
+      playDeathCry(95, 0.5, 0.22, 0.4); // the driver's own pained groan on the worst hit in the game
+    } else {
+      sfxHit(dmg >= 40);
+    }
+
+    if(money !== 0){
+      cash += money;
+      trackMoney(o.type, money, o.diamond);
+      updateCashUI();
+      spawnFloater(o.x, floaterY(), fmtMoney(money), money > 0 ? '#8FD65B' : '#FF7A6A');
+      if(money > 0) sfxMoneyGain(); else comboLastTime = -999; // a loss breaks the streak, no extra sound needed
+    }
+    if(car.hp <= 0){ crash(); }
+  }
+
+  function applyPickup(o){
+    o.hit = true;
+    if(o.type === 'repair'){
+      const before = car.hp;
+      car.hp = Math.min(car.maxHp, car.hp + HEAL.repair);
+      updateHealthUI();
+      spawnFloater(o.x, floaterY(), car.hp > before ? '+HP' : 'FULL', '#8FD65B');
+      spawnBurst(o.x, o.y, '#8FD65B');
+      sfxRepair();
+      return;
+    }
+    const money = MONEY[o.type] || 0;
+    cash += money;
+    trackMoney(o.type, money, false);
+    updateCashUI();
+    if(o.type === 'bill') sfxBill(); else sfxCoin();
+    spawnFloater(o.x, floaterY(), fmtMoney(money), '#F5D95A');
+    spawnBurst(o.x, o.y, o.type === 'bill' ? '#D9C878' : '#F5D95A');
+  }
+
+  function setCalcRow(id, value){
+    const el = document.getElementById(id);
+    el.textContent = legendMoneyStr(value);
+    el.classList.toggle('pos', value > 0);
+    el.classList.toggle('negv', value < 0);
+  }
+
+  function crash(){
+    if(state !== STATE.PLAYING) return;
+    state = STATE.CRASHED;
+    sfxCrash();
+    stopEngine();
+    stopBGM();
+    cash += totalDriveBonus; // revealed only now, at the final tally
+    bestCash = Math.max(bestCash, Math.round(cash));
+    finalCashEl.textContent = fmtMoney(cash);
+    finalCashEl.classList.toggle('negv', cash < 0);
+    finalCashEl.classList.toggle('pos', cash >= 0);
+    bestCashEl.textContent = fmtMoney(bestCash);
+    setCalcRow('calcPickup', totalPickup);
+    setCalcRow('calcBounty', totalBounty);
+    setCalcRow('calcCompensation', totalCompensation);
+    setCalcRow('calcConsolation', totalConsolation);
+    setCalcRow('calcDriveBonus', totalDriveBonus);
+    setCalcRow('calcTotal', cash);
+    setTimeout(()=>{ overScreen.classList.remove('hidden'); }, 550);
+  }
+
+  // ---------- Update ----------
+  const FLOOD_SPEED_MULT = 0.45, BUMPY_SPEED_MULT = 0.55;
+
+  // Each self-propelled vehicle's own absolute speed. Closing speed toward the player is computed
+  // as carSpeed ± ownSpeed (proper relative motion), rather than a multiplier on the road's own
+  // scroll rate — this is what keeps traffic behaving consistently no matter how fast the player
+  // (and the road under them) is currently moving.
+  const OWN_SPEED = { car: 90, truck: 150, megatruck: 110, slowcar: 90, fastcar: 430 };
+  const FLOOD_DPS = 4, BUMPY_DPS = 3, MEADOW_HPS = 12;
+
+  function vehicleSurfaceMult(o){
+    // any vehicle physically sitting on the same flooded/rough patch is slowed by it too, not just the player
+    let m = 1;
+    const oTop = o.y - o.h/2, oBottom = o.y + o.h/2;
+    const inFloodZone = obstacles.some(z => !z.hit && z.type==='flood' && (z.y - z.h/2) < oBottom && (z.y + z.h/2) > oTop);
+    const inBumpyZone = obstacles.some(z => !z.hit && z.type==='bumpy' && (z.y - z.h/2) < oBottom && (z.y + z.h/2) > oTop);
+    if(inFloodZone) m *= FLOOD_SPEED_MULT;
+    if(inBumpyZone) m *= BUMPY_SPEED_MULT;
+    return m;
+  }
+
+  // Speed rises in stages rather than a constant climb, giving players a plateau to settle
+  // into before each jump — and stretching a full run out much longer overall.
+  const SPEED_STAGES = [
+    { t: 0,   add: 0 },
+    { t: 22,  add: 35 },
+    { t: 48,  add: 70 },
+    { t: 80,  add: 110 },
+    { t: 120, add: 150 },
+    { t: 170, add: 185 },
+    { t: 230, add: 220 },
+  ];
+  function targetSpeedAdd(elapsedT){
+    let add = 0;
+    for(const s of SPEED_STAGES){ if(elapsedT >= s.t) add = s.add; else break; }
+    return add;
+  }
+
+  function update(dt){
+    elapsed += dt;
+    const targetSpeed = baseSpeed + targetSpeedAdd(elapsed);
+    speed += (targetSpeed - speed) * Math.min(1, dt*1.2);
+
+    // detect road-surface zones the car is sitting in right now (before anything moves this frame)
+    const carTopNow = carY() - car.h/2, carBottomNow = carY() + car.h/2;
+    car.inFlood = obstacles.some(o => !o.hit && o.type==='flood' && (o.y - o.h/2) < carBottomNow && (o.y + o.h/2) > carTopNow);
+    car.inBumpy = obstacles.some(o => !o.hit && o.type==='bumpy' && (o.y - o.h/2) < carBottomNow && (o.y + o.h/2) > carTopNow);
+    car.inMeadow = obstacles.some(o => !o.hit && o.type==='meadow' && (o.y - o.h/2) < carBottomNow && (o.y + o.h/2) > carTopNow);
+
+    let surfaceMult = 1;
+    if(car.inFlood) surfaceMult *= FLOOD_SPEED_MULT;
+    if(car.inBumpy) surfaceMult *= BUMPY_SPEED_MULT;
+    const carSpeed = speed * surfaceMult; // the car's own speed, slowed by the surface it's on
+
+    // the road is the road: it scrolls at the car's own actual speed, same as everything
+    // physically fixed to the ground. Only self-propelled traffic and wildlife move independently.
+    const distGain = carSpeed * dt * 0.06;
+    distance += distGain;
+    scrollY += carSpeed * dt;
+
+    // driving bonus: accumulates silently and is only added to cash at the final tally,
+    // so the HUD number doesn't creep up distractingly during play
+    const DRIVE_BONUS_PER_M = 4.5;
+    totalDriveBonus += distGain * DRIVE_BONUS_PER_M;
+
+    // continuous surface damage — never fatal on its own, always leaves at least 1 HP
+    if(car.inFlood || car.inBumpy){
+      const dps = (car.inFlood ? FLOOD_DPS : 0) + (car.inBumpy ? BUMPY_DPS : 0);
+      car.hp = Math.max(1, car.hp - dps*dt);
+      updateHealthUI();
+    }
+    // meadow: continuous healing, no speed penalty
+    if(car.inMeadow && car.hp < car.maxHp){
+      car.hp = Math.min(car.maxHp, car.hp + MEADOW_HPS*dt);
+      updateHealthUI();
+    }
+
+    // bumpy road: a small ambient hop while driving through, plus a bigger one right before a turn
+    if(car.inBumpy){
+      car.bumpyPhase += dt * 10;
+      const desiredDir = Math.sign(car.targetX - car.x);
+      if(desiredDir !== 0 && car.lastSteerDir !== 0 && desiredDir !== car.lastSteerDir){
+        car.bounceKick = 1.0;
+      }
+      if(desiredDir !== 0) car.lastSteerDir = desiredDir;
+    } else {
+      car.bumpyPhase = 0;
+      car.lastSteerDir = 0;
+    }
+    if(car.bounceKick > 0) car.bounceKick = Math.max(0, car.bounceKick - dt*3.5);
+
+    if(keyDir !== 0){
+      const rb = roadBounds();
+      const steerRate = car.inFlood ? 150 : 320;
+      car.targetX = Math.max(rb.left + car.w*0.6, Math.min(rb.right - car.w*0.6, car.targetX + keyDir * steerRate * dt));
+    }
+    let followRate = car.inFlood ? 4 : 10;
+    if(car.inBumpy && car.bounceKick > 0.6) followRate = 0.5; // hesitates mid-hop before committing to the turn
+    car.x += (car.targetX - car.x) * Math.min(1, dt*followRate);
+
+    if(car.invuln > 0) car.invuln -= dt;
+    if(shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+
+    // dust trail
+    if(Math.random() < 0.6){
+      dust.push({ x: car.x + (Math.random()-0.5)*car.w*0.7, y: carY() + car.h*0.4, life:1, r: 3+Math.random()*4 });
+    }
+    dust.forEach(p=>{ p.y += carSpeed*dt*0.4; p.life -= dt*1.4; p.x += (Math.random()-0.5)*4; });
+    dust = dust.filter(p=>p.life>0);
+
+    // spawning
+    spawnTimer -= dt;
+    const interval = Math.max(0.62, 1.35 - elapsed*0.012);
+    if(spawnTimer <= 0){ spawnCluster(); spawnTimer = interval; }
+
+    fastCarTimer -= dt;
+    if(fastCarTimer <= 0){
+      spawnFastCar();
+      fastCarTimer = Math.max(2.9, 5.8 - elapsed*0.02) + Math.random()*1.5;
+    }
+
+    crosswalkTimer -= dt;
+    if(crosswalkTimer <= 0){
+      const spawned = spawnCrosswalk();
+      crosswalkTimer = spawned ? (6.5 + Math.random()*3.5) : 2.5;
+    }
+
+    repairTimer -= dt;
+    if(repairTimer <= 0){
+      spawnRepair();
+      repairTimer = 10 + Math.random()*5;
+    }
+
+    bearTimer -= dt;
+    if(bearTimer <= 0){
+      const spawned = spawnBear();
+      bearTimer = spawned ? (15 + Math.random()*8) : 2.5; // retry soon if a flood zone was in the way
+    }
+
+    megaTruckTimer -= dt;
+    if(megaTruckTimer <= 0){
+      spawnMegaTruck();
+      megaTruckTimer = 19 + Math.random()*10;
+    }
+
+    floodTimer -= dt;
+    if(floodTimer <= 0){
+      const spawned = spawnFlood();
+      floodTimer = spawned ? (18 + Math.random()*10) : 2.5;
+    }
+
+    bumpyTimer -= dt;
+    if(bumpyTimer <= 0){
+      const spawned = spawnBumpy();
+      bumpyTimer = spawned ? (14 + Math.random()*9) : 2.5;
+    }
+
+    meadowTimer -= dt;
+    if(meadowTimer <= 0){
+      const spawned = spawnMeadow();
+      meadowTimer = spawned ? (16 + Math.random()*10) : 2.5;
+    }
+
+    const rb = roadBounds();
+    const carTop = carY() - car.h/2;
+    const carBottom = carY() + car.h/2;
+    const carLeft = car.x - car.w/2;
+    const carRight = car.x + car.w/2;
+    // Discrete hit detection only uses the front 40% of the car (its front/travel-direction end).
+    // Side-swipes that would only graze the rear of the car no longer register as a hit.
+    // Zone effects (flood/bumpy/meadow) still use the full car footprint above, since the whole car sits on the road.
+    const carHitTop = carTop;
+    const carHitBottom = carTop + car.h * 0.4;
+
+    const avoidTargets = obstacles.filter(o => !o.hit && !o.pickup && (
+      o.type==='rock' || o.type==='cone' || o.type==='excavator' ||
+      PED_TYPES.includes(o.type) || FLOAT_PED_TYPES.includes(o.type) ||
+      o.type==='bear' || o.type==='shark' || o.type==='rabbit'
+    ));
+    const carMovers = obstacles.filter(o => !o.hit && !o.pickup && (o.type==='car' || o.type==='truck' || o.type==='slowcar' || o.type==='fastcar'));
+
+    car.inFlood = false;
+    car.inBumpy = false;
+    car.inMeadow = false;
+
+    obstacles.forEach(o=>{
+      if(o.hit) return;
+
+      if(o.type === 'fastcar'){
+        const ownSpd = OWN_SPEED.fastcar * Math.max(0.3, vehicleSurfaceMult(o));
+        o.y -= Math.max(15, ownSpd - carSpeed) * dt; // overtakes from behind — closes in faster if we're bogged down
+      } else if(o.type === 'car' || o.type === 'truck' || o.type === 'megatruck'){
+        // oncoming traffic: closing speed = our own speed + their own speed, so it always
+        // approaches, never "reverses" relative to the road, and closes faster if either of us is slowed
+        const ownSpd = OWN_SPEED[o.type] * Math.max(0.3, vehicleSurfaceMult(o));
+        o.y += (carSpeed + ownSpd) * dt;
+      } else if(o.type === 'slowcar'){
+        // ahead of us, going the same direction, genuinely slower — we can lag behind it too
+        const ownSpd = OWN_SPEED.slowcar * Math.max(0.3, vehicleSurfaceMult(o));
+        o.y += Math.max(8, carSpeed - ownSpd) * dt;
+      } else {
+        // everything fixed to the ground — rocks, cones, excavator, pickups, pedestrians, rabbits,
+        // bears/sharks, floating debris, and the road-surface zones themselves — scrolls at exactly
+        // the car's own speed, so nothing can look mismatched or misaligned relative to the road under it
+        o.y += carSpeed * dt;
+      }
+
+      if(o.type === 'crosswalk'){
+        return; // decorative band, no collision, no steering
+      }
+
+      if(o.type === 'flood' || o.type === 'bumpy' || o.type === 'meadow'){
+        const overlapping = (o.y - o.h/2) < carBottom && (o.y + o.h/2) > carTop;
+        if(overlapping){
+          if(o.type === 'flood') car.inFlood = true;
+          else if(o.type === 'bumpy') car.inBumpy = true;
+          else car.inMeadow = true;
+        }
+        return; // road-surface zone: continuous effect only, no discrete collision
+      }
+
+      if(PED_TYPES.includes(o.type)){
+        o.step += dt;
+        o.x += o.dirX * o.speedX * dt;
+        // no clamp — they naturally start and end on the sidewalks, crossing the road between
+      }
+
+      if(FLOAT_PED_TYPES.includes(o.type)){
+        o.step += dt;
+        o.x += (o.dirX || 1) * 9 * dt; // gentle drift on the water
+        const rbNow = roadBounds();
+        if(o.x < rbNow.left + 12 || o.x > rbNow.right - 12) o.dirX = -(o.dirX || 1);
+      }
+
+      if(o.type === 'cone' && o.floating){
+        o.step = (o.step || 0) + dt;
+      }
+
+      if(o.type === 'bear' || o.type === 'shark'){
+        o.step += dt;
+        o.wanderTimer -= dt;
+        if(o.wanderTimer <= 0){
+          const rbNow = roadBounds();
+          const raw = rbNow.left - 30 + Math.random()*Math.max(1, rbNow.width + 60);
+          o.targetX = Math.max(18, Math.min(W-18, raw));
+          o.wanderTimer = 0.7 + Math.random()*1.1;
+        }
+        if(Math.abs(o.targetX - o.x) > 2){ o.facing = (o.targetX > o.x) ? 1 : -1; }
+        const lerpRate = o.type === 'bear' ? 0.6 : 1.4; // the bear ambles side to side more slowly than the shark
+        o.x += (o.targetX - o.x) * Math.min(1, dt*lerpRate);
+      }
+
+      if(o.type === 'rabbit'){
+        o.step += dt;
+        if(o.hopState === 'idle'){
+          o.hopTimer -= dt;
+          if(o.hopTimer <= 0){
+            const dirs = [[1,0],[-1,0],[0,1],[0,-1]]; // cross directions only
+            // the further a rabbit has drifted from its home meadow, the more its hops
+            // lean back toward home — a soft pull rather than a hard wall
+            const driftY = o.y - (o.homeY !== undefined ? o.homeY : o.y);
+            const pull = Math.min(3, Math.abs(driftY) / 35);
+            const weights = dirs.map(dd=>{
+              if(dd[1] === 0) return 1; // left/right hops are always neutral
+              const towardHome = (driftY > 0 && dd[1] < 0) || (driftY < 0 && dd[1] > 0);
+              return towardHome ? 1 + pull : Math.max(0.12, 1 - pull * 0.5);
+            });
+            const total = weights.reduce((a,b)=>a+b, 0);
+            let r = Math.random() * total, idx = 0;
+            for(; idx < dirs.length - 1; idx++){ if(r < weights[idx]) break; r -= weights[idx]; }
+            const d = dirs[idx];
+            const dist = 24 + Math.random()*14;
+            if(d[0] !== 0) o.facing = d[0] > 0 ? 1 : -1;
+            // the hop is stored as a delta to apply incrementally, not a fixed target position —
+            // that way the ground's own continuous scroll (already applied above) is never overwritten
+            o.hopDX = d[0]*dist;
+            o.hopDY = d[1]*dist;
+            o.hopElapsed = 0;
+            o.hopState = 'hopping';
+            o.hopProgress = 0;
+          }
+        } else {
+          const HOP_DUR = 0.22;
+          const prevT = Math.min(1, o.hopElapsed / HOP_DUR);
+          o.hopElapsed += dt;
+          const newT = Math.min(1, o.hopElapsed / HOP_DUR);
+          const frac = newT - prevT;
+          const rbNow = roadBounds();
+          o.x = Math.max(Math.max(12, rbNow.left-30), Math.min(Math.min(W-12, rbNow.right+30), o.x + o.hopDX * frac));
+          o.y += o.hopDY * frac; // added on top of this frame's ground drift, never replaces it
+          o.hopProgress = newT;
+          if(newT >= 1){
+            o.hopState = 'idle';
+            o.hopTimer = 0.25 + Math.random()*0.55;
+          }
+        }
+      }
+
+
+      if(o.type === 'megatruck'){
+        // smashes straight through anything else in its path, no steering, no mercy
+        obstacles.forEach(other=>{
+          if(other === o || other.hit || other.pickup || other.decorative) return;
+          const dx = Math.abs(other.x - o.x), dy = Math.abs(other.y - o.y);
+          if(dx < (other.w+o.w)/2 - 4 && dy < (other.h+o.h)/2 - 4){
+            other.hit = true;
+            spawnBurst(other.x, other.y, '#B0A89A');
+            // its victims get a cry too, not just the player
+            if(OOF_PARAMS[other.type]) sfxOof(other.type);
+            else if(DEATHCRY_PARAMS[other.type]) sfxDeathCry(other.type);
+            else if(YELP_PARAMS[other.type]) sfxYelp(other.type);
+          }
+        });
+      } else if(o.type==='car' || o.type==='truck' || o.type==='slowcar' || o.type==='fastcar'){
+        const goingUp = o.type === 'fastcar';
+        let push = 0;
+        avoidTargets.forEach(hz=>{
+          if(hz === o) return;
+          const dy = goingUp ? (o.y - hz.y) : (hz.y - o.y);
+          if(dy > 0 && dy < 95){
+            const overlap = (o.w/2 + hz.w/2 + 10) - Math.abs(o.x - hz.x);
+            if(overlap > 0){
+              const dir = (o.x - hz.x) >= 0 ? 1 : -1;
+              push += dir * overlap * 2.4;
+            }
+          }
+        });
+        carMovers.forEach(cm=>{
+          if(cm === o) return;
+          const dy = Math.abs(o.y - cm.y);
+          if(dy < (o.h + cm.h)/2 + 16){
+            const overlap = (o.w/2 + cm.w/2 + 10) - Math.abs(o.x - cm.x);
+            if(overlap > 0){
+              const dir = (o.x - cm.x) >= 0 ? 1 : -1;
+              push += dir * overlap * 1.8;
+            }
+          }
+        });
+        if(push !== 0){
+          // same rule as spawning: never let more than ~40% of the vehicle spill onto the sidewalk
+          const minX = Math.max(o.w/2+4, rb.left + o.w*0.1), maxX = Math.min(W-o.w/2-4, rb.right - o.w*0.1);
+          o.x = Math.max(minX, Math.min(maxX, o.x + push*dt));
+        }
+      }
+
+      const oLeft = o.x - o.w/2, oRight = o.x + o.w/2;
+      const oTop = o.y - o.h/2, oBottom = o.y + o.h/2;
+      // pickups (coins/bills/repair) can be swept up by any part of the car, front or back —
+      // only hazards are restricted to the front hitbox
+      const vTop = o.pickup ? carTop : carHitTop;
+      const vBottom = o.pickup ? carBottom : carHitBottom;
+      const overlapping = oBottom > vTop && oTop < vBottom && oRight > carLeft && oLeft < carRight;
+
+      if(overlapping){
+        if(o.pickup) applyPickup(o);
+        else if(car.invuln <= 0) applyHit(o);
+      }
+    });
+
+    obstacles = obstacles.filter(o=>{
+      if(o.hit) return false;
+      if(o.type === 'fastcar') return o.y > -80;
+      return o.y < H + 100;
+    });
+
+    floaters.forEach(f=>{ f.y -= 34*dt; f.life -= dt*0.9; });
+    floaters = floaters.filter(f=>f.life>0);
+  }
+
+  // ---------- Render ----------
+  function drawRoad(){
+    ctx.fillStyle = '#15110C';
+    ctx.fillRect(0,0,W,H);
+
+    const rb = roadBounds();
+
+    // sidewalk on either side of the road — concrete tone with scrolling paving-slab seams
+    ctx.fillStyle = '#3A362C';
+    ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+    ctx.lineWidth = 1.4;
+    const slabH = 46;
+    const slabOffset = scrollY % slabH;
+    for(let y = -slabH + slabOffset; y < H + slabH; y += slabH){
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(rb.left, y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(rb.right, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+    const leftSeamX = rb.left * 0.5;
+    const rightSeamX = rb.right + (W - rb.right) * 0.5;
+    ctx.beginPath(); ctx.moveTo(leftSeamX, 0); ctx.lineTo(leftSeamX, H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(rightSeamX, 0); ctx.lineTo(rightSeamX, H); ctx.stroke();
+
+    // road surface
+    ctx.fillStyle = '#362D1F';
+    ctx.fillRect(rb.left, 0, rb.width, H);
+
+    // curb between sidewalk and road
+    ctx.fillStyle = 'rgba(224,218,200,0.55)';
+    ctx.fillRect(rb.left-4, 0, 4, H);
+    ctx.fillRect(rb.right, 0, 4, H);
+
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    for(let i=0;i<28;i++){
+      const sx = (i * 137 + 40) % W;
+      const sy = ((i * 251) + scrollY*0.5) % (H+40) - 20;
+      ctx.fillRect(sx, sy, 2, 6);
+    }
+
+    ctx.strokeStyle = 'rgba(245,239,226,0.55)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(rb.left,0); ctx.lineTo(rb.left,H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(rb.right,0); ctx.lineTo(rb.right,H); ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(245,239,226,0.35)';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([26, 24]);
+    ctx.lineDashOffset = -scrollY;
+    ctx.beginPath();
+    ctx.moveTo((rb.left+rb.right)/2, 0);
+    ctx.lineTo((rb.left+rb.right)/2, H);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  function drawHeadlightCone(){
+    const cx = car.x, cy = carY();
+    const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy - H*0.55, H*0.65);
+    grad.addColorStop(0, 'rgba(255,236,190,0.16)');
+    grad.addColorStop(1, 'rgba(255,236,190,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(cx-4, cy);
+    ctx.lineTo(cx - H*0.42, 0);
+    ctx.lineTo(cx + H*0.42, 0);
+    ctx.lineTo(cx+4, cy);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawCar(){
+    ctx.save();
+    const hop = -(Math.abs(Math.sin(car.bumpyPhase)) * 2 + car.bounceKick * 7);
+    const scaleUp = 1 + Math.max(0, -hop) * 0.006;
+    ctx.translate(car.x, carY() + hop);
+    ctx.scale(scaleUp, scaleUp);
+    if(car.invuln > 0 && Math.floor(car.invuln*14)%2===0){
+      ctx.restore();
+      return;
+    }
+    ctx.fillStyle = '#F5EFE2';
+    ctx.beginPath();
+    ctx.roundRect(-car.w/2, -car.h/2, car.w, car.h, 7);
+    ctx.fill();
+    ctx.fillStyle = '#FF6B28';
+    ctx.fillRect(-car.w/2+4, -car.h/2+8, car.w-8, 10);
+    ctx.fillStyle = '#FFF6D8';
+    ctx.beginPath(); ctx.arc(-car.w/2+7, -car.h/2+5, 3, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(car.w/2-7, -car.h/2+5, 3, 0, 7); ctx.fill();
+    ctx.fillStyle = '#151008';
+    ctx.fillRect(-car.w/2+5, -2, car.w-10, 14);
+    vehicleBodyShade(ctx, car.w, car.h, 7);
+    ctx.restore();
+  }
+
+  function drawPickup(c, o){
+    c.save();
+    c.translate(o.x, o.y);
+    const bob = Math.sin((o.y*0.05) + performance.now()*0.006) * 1.5;
+    c.translate(0, bob);
+    if(o.type === 'coin'){
+      c.fillStyle = '#F5D95A';
+      c.beginPath(); c.arc(0,0,8,0,7); c.fill();
+      c.strokeStyle = '#B88F1F'; c.lineWidth = 1.5;
+      c.beginPath(); c.arc(0,0,8,0,7); c.stroke();
+      c.fillStyle = '#B88F1F';
+      c.font = '9px Rajdhani, sans-serif';
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('¥', 0, 0.5);
+    } else if(o.type === 'repair'){
+      c.fillStyle = '#2E7D46';
+      c.beginPath(); c.roundRect(-11,-11,22,22,5); c.fill();
+      c.strokeStyle = '#D8F5C9'; c.lineWidth = 1.2;
+      c.beginPath(); c.roundRect(-11,-11,22,22,5); c.stroke();
+      c.fillStyle = '#F5EFE2';
+      c.fillRect(-6, -1.5, 12, 3);
+      c.fillRect(-1.5, -6, 3, 12);
+    } else {
+      // banknote: paper tone + decorative border + portrait oval, clearly not the repair-kit green
+      c.fillStyle = '#E8DFC3';
+      c.beginPath(); c.roundRect(-13,-8,26,16,2); c.fill();
+      c.strokeStyle = '#7A6A3A'; c.lineWidth = 1;
+      c.beginPath(); c.roundRect(-13,-8,26,16,2); c.stroke();
+      c.strokeStyle = '#B8A968'; c.lineWidth = 0.8;
+      c.beginPath(); c.roundRect(-11,-6,22,12,1.5); c.stroke();
+      c.fillStyle = '#8FA971';
+      c.beginPath(); c.ellipse(-4,0,3.6,4.6,0,0,7); c.fill();
+      c.fillStyle = '#5C4A1E';
+      c.font = 'bold 8px Rajdhani, sans-serif';
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('¥', 6.5, 0.5);
+    }
+    c.restore();
+  }
+
+  function drawPlayerCarIcon(c, w, h){
+    c.fillStyle = '#F5EFE2';
+    c.beginPath();
+    c.roundRect(-w/2, -h/2, w, h, 7);
+    c.fill();
+    c.fillStyle = '#FF6B28';
+    c.fillRect(-w/2+4, -h/2+8, w-8, 10);
+    c.fillStyle = '#FFF6D8';
+    c.beginPath(); c.arc(-w/2+7, -h/2+5, 3, 0, 7); c.fill();
+    c.beginPath(); c.arc(w/2-7, -h/2+5, 3, 0, 7); c.fill();
+    c.fillStyle = '#151008';
+    c.fillRect(-w/2+5, -2, w-10, 14);
+    vehicleBodyShade(c, w, h, 7);
+  }
+
+  // Ground contact shadow + a top-light/bottom-shade gloss pass, used on every vehicle body so
+  // a plain rounded rectangle still reads as a solid car rather than a flat colored tile.
+  function vehicleGroundShadow(c, w, h){
+    c.fillStyle = 'rgba(0,0,0,0.28)';
+    c.beginPath(); c.ellipse(0, h*0.42, w*0.56, 5, 0, 0, 7); c.fill();
+  }
+  function vehicleBodyShade(c, w, h, r){
+    c.save();
+    c.beginPath(); c.roundRect(-w/2, -h/2, w, h, r); c.clip();
+    const grad = c.createLinearGradient(0, -h/2, 0, h/2);
+    grad.addColorStop(0, 'rgba(255,255,255,0.26)');
+    grad.addColorStop(0.2, 'rgba(255,255,255,0)');
+    grad.addColorStop(0.7, 'rgba(0,0,0,0)');
+    grad.addColorStop(1, 'rgba(0,0,0,0.32)');
+    c.fillStyle = grad;
+    c.fillRect(-w/2, -h/2, w, h);
+    // a soft vertical highlight down the center, like light catching the roofline
+    const sheen = c.createLinearGradient(-w*0.18, 0, w*0.18, 0);
+    sheen.addColorStop(0, 'rgba(255,255,255,0)');
+    sheen.addColorStop(0.5, 'rgba(255,255,255,0.14)');
+    sheen.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = sheen;
+    c.fillRect(-w/2, -h/2, w, h);
+    c.restore();
+  }
+
+  function drawObstacleBody(c, o){
+      if(o.type === 'rock'){
+        const baseColor = o.diamond ? '#5C6E73' : '#6B655C';
+        const lightColor = o.diamond ? '#7C919A' : '#8C8479';
+        const darkColor = o.diamond ? '#3A484C' : '#453F35';
+
+        // ground contact shadow
+        c.fillStyle = 'rgba(0,0,0,0.22)';
+        c.beginPath(); c.ellipse(0, o.h/2-1, o.w*0.42, 3.2, 0, 0, 7); c.fill();
+
+        // base silhouette
+        c.fillStyle = baseColor;
+        c.beginPath();
+        c.moveTo(-o.w/2, o.h/2);
+        c.lineTo(-o.w/3, -o.h/2);
+        c.lineTo(o.w/3, -o.h/2*0.8);
+        c.lineTo(o.w/2, o.h/3);
+        c.lineTo(o.w/4, o.h/2);
+        c.closePath();
+        c.fill();
+
+        // lit facet, catching the headlights from the upper-left
+        c.fillStyle = lightColor;
+        c.beginPath();
+        c.moveTo(-o.w/3, -o.h/2);
+        c.lineTo(o.w/3, -o.h/2*0.8);
+        c.lineTo(0, -o.h*0.1);
+        c.closePath();
+        c.fill();
+
+        // shadow facet on the lower-right
+        c.fillStyle = darkColor;
+        c.beginPath();
+        c.moveTo(o.w/3, -o.h/2*0.8);
+        c.lineTo(o.w/2, o.h/3);
+        c.lineTo(o.w/4, o.h/2);
+        c.lineTo(0, -o.h*0.1);
+        c.closePath();
+        c.fill();
+
+        // a crack for texture
+        c.strokeStyle = 'rgba(0,0,0,0.28)'; c.lineWidth = 1;
+        c.beginPath(); c.moveTo(-o.w*0.08, -o.h*0.08); c.lineTo(o.w*0.14, o.h*0.28); c.stroke();
+
+        if(o.diamond){
+          const tw = (performance.now()*0.004) % (Math.PI*2);
+          const glow = 0.5 + Math.sin(tw)*0.35;
+          c.fillStyle = `rgba(191,239,255,${0.55+glow*0.35})`;
+          c.beginPath(); c.moveTo(0,-6); c.lineTo(5,0); c.lineTo(0,7); c.lineTo(-5,0); c.closePath(); c.fill();
+          c.fillStyle = '#FFFFFF';
+          c.globalAlpha = glow;
+          c.beginPath(); c.arc(-2,-2,1.6,0,7); c.fill();
+          c.globalAlpha = 1;
+        }
+      } else if(o.type === 'cone'){
+        if(o.floating){
+          const bob = Math.sin((o.step||0)*3) * 2;
+          c.save();
+          c.translate(0, bob);
+          c.rotate(Math.PI/2);
+          c.globalAlpha = 0.92;
+          c.fillStyle = 'rgba(80,140,150,0.35)';
+          c.beginPath(); c.ellipse(0, o.w*0.42, o.h*0.7, 3, 0, 0, 7); c.fill();
+          c.fillStyle = '#FF6B28';
+          c.beginPath();
+          c.moveTo(0,-o.h/2); c.lineTo(o.w/2,o.h/2); c.lineTo(-o.w/2,o.h/2);
+          c.closePath(); c.fill();
+          c.save();
+          c.beginPath();
+          c.moveTo(0,-o.h/2); c.lineTo(o.w/2,o.h/2); c.lineTo(-o.w/2,o.h/2);
+          c.closePath(); c.clip();
+          c.fillStyle = '#F5EFE2';
+          c.fillRect(-o.w/2, o.h*0.05, o.w, 4);
+          c.restore();
+          c.restore();
+        } else {
+          c.fillStyle = '#FF6B28';
+          c.beginPath();
+          c.moveTo(0,-o.h/2); c.lineTo(o.w/2,o.h/2); c.lineTo(-o.w/2,o.h/2);
+          c.closePath(); c.fill();
+          c.save();
+          c.beginPath();
+          c.moveTo(0,-o.h/2); c.lineTo(o.w/2,o.h/2); c.lineTo(-o.w/2,o.h/2);
+          c.closePath(); c.clip();
+          c.fillStyle = '#F5EFE2';
+          c.fillRect(-o.w/2, o.h*0.05, o.w, 5);
+          c.restore();
+        }
+      } else if(o.type === 'truck'){
+        vehicleGroundShadow(c, o.w, o.h);
+        c.fillStyle = '#2E4A5C';
+        c.beginPath(); c.roundRect(-o.w/2, -o.h/2, o.w, o.h, 5); c.fill();
+        c.fillStyle = '#4A7590';
+        c.fillRect(-o.w/2, -o.h/2, o.w, o.h*0.4);
+        c.fillStyle = '#1A1310';
+        c.fillRect(-o.w/2+5, o.h/2-22, o.w-10, 16);
+        c.fillStyle = '#FFD9A8';
+        c.beginPath(); c.arc(-o.w/2+9, o.h/2-5, 3.6, 0, 7); c.fill();
+        c.beginPath(); c.arc(o.w/2-9, o.h/2-5, 3.6, 0, 7); c.fill();
+        vehicleBodyShade(c, o.w, o.h, 5);
+      } else if(o.type === 'megatruck'){
+        vehicleGroundShadow(c, o.w, o.h);
+        c.fillStyle = '#131110';
+        c.beginPath(); c.roundRect(-o.w/2, -o.h/2, o.w, o.h, 4); c.fill();
+        // worn, dingy hazard stripes across the cab, no-insurance rig
+        c.fillStyle = '#5C4A17';
+        for(let sy=-o.h/2; sy<-o.h/2+o.h*0.42; sy+=12){
+          c.save(); c.beginPath(); c.rect(-o.w/2,-o.h/2,o.w,o.h*0.42); c.clip();
+          c.fillStyle='#5C4A17'; c.fillRect(-o.w/2-10, sy, o.w+20, 6);
+          c.restore();
+        }
+        c.fillStyle = '#000000';
+        c.fillRect(-o.w/2+7, o.h/2-30, o.w-14, 22);
+        c.fillStyle = '#7A241A';
+        c.beginPath(); c.arc(-o.w/2+13, o.h/2-7, 5, 0, 7); c.fill();
+        c.beginPath(); c.arc(o.w/2-13, o.h/2-7, 5, 0, 7); c.fill();
+        c.strokeStyle = '#5C0C08'; c.lineWidth = 3;
+        c.strokeRect(-o.w/2+3, -o.h/2+3, o.w-6, o.h-6);
+        vehicleBodyShade(c, o.w, o.h, 4);
+      } else if(o.type === 'car'){
+        vehicleGroundShadow(c, o.w, o.h);
+        c.fillStyle = '#C23B2B';
+        c.beginPath(); c.roundRect(-o.w/2, -o.h/2, o.w, o.h, 6); c.fill();
+        c.fillStyle = '#1A1310';
+        c.fillRect(-o.w/2+4, o.h/2-16, o.w-8, 11);
+        c.fillStyle = '#FFD9A8';
+        c.beginPath(); c.arc(-o.w/2+6, o.h/2-4, 2.6, 0, 7); c.fill();
+        c.beginPath(); c.arc(o.w/2-6, o.h/2-4, 2.6, 0, 7); c.fill();
+        vehicleBodyShade(c, o.w, o.h, 6);
+      } else if(o.type === 'slowcar' || o.type === 'fastcar'){
+        // same-direction traffic: we see the back (taillights), not the front
+        vehicleGroundShadow(c, o.w, o.h);
+        c.fillStyle = o.type === 'fastcar' ? '#7A5CC2' : '#2E7DAF';
+        c.beginPath(); c.roundRect(-o.w/2, -o.h/2, o.w, o.h, 6); c.fill();
+        c.fillStyle = '#151008';
+        c.fillRect(-o.w/2+4, -o.h/2+8, o.w-8, 10);
+        c.fillStyle = '#FF5A4A';
+        c.beginPath(); c.arc(-o.w/2+6, o.h/2-6, 3, 0, 7); c.fill();
+        c.beginPath(); c.arc(o.w/2-6, o.h/2-6, 3, 0, 7); c.fill();
+        vehicleBodyShade(c, o.w, o.h, 6);
+      } else if(o.type === 'flood'){
+        const t = performance.now()*0.0025;
+        const bleed = 46, dw = o.w + bleed*2; // bleeds past the road edge into the shoulder
+        c.fillStyle = 'rgba(58,120,140,0.42)';
+        c.fillRect(-dw/2, -o.h/2, dw, o.h);
+        c.strokeStyle = 'rgba(210,235,240,0.35)';
+        c.lineWidth = 2;
+        for(let ry=-o.h/2+10; ry<o.h/2; ry+=16){
+          c.beginPath();
+          for(let rx=-dw/2; rx<=dw/2; rx+=8){
+            const yy = ry + Math.sin(rx*0.09 + t*3 + ry*0.05) * 2.4;
+            if(rx===-dw/2) c.moveTo(rx, yy); else c.lineTo(rx, yy);
+          }
+          c.stroke();
+        }
+      } else if(o.type === 'bumpy'){
+        const bleed = 46, dw = o.w + bleed*2;
+        c.fillStyle = 'rgba(90,80,68,0.4)';
+        c.fillRect(-dw/2, -o.h/2, dw, o.h);
+        (o.spots || []).forEach(s=>{
+          const sx = s.rx*dw, sy = s.ry*o.h, sr = s.r;
+          c.fillStyle = 'rgba(40,34,26,0.5)';
+          c.beginPath(); c.ellipse(sx, sy, sr, sr*0.7, 0, 0, 7); c.fill();
+          c.fillStyle = 'rgba(160,148,128,0.3)';
+          c.beginPath(); c.ellipse(sx-sr*0.25, sy-sr*0.2, sr*0.5, sr*0.32, 0, 0, 7); c.fill();
+        });
+      } else if(o.type === 'meadow'){
+        const t = performance.now()*0.002;
+        const bleed = 46, dw = o.w + bleed*2;
+        c.fillStyle = 'rgba(70,140,80,0.38)';
+        c.fillRect(-dw/2, -o.h/2, dw, o.h);
+        c.strokeStyle = 'rgba(160,225,140,0.4)'; c.lineWidth = 2; c.lineCap = 'round';
+        for(let gx=-dw/2+6; gx<dw/2; gx+=14){
+          for(let gy=-o.h/2+10; gy<o.h/2; gy+=22){
+            const sway = Math.sin(t + gx*0.15 + gy*0.1) * 3;
+            c.beginPath();
+            c.moveTo(gx, gy+6);
+            c.lineTo(gx+sway, gy-6);
+            c.stroke();
+          }
+        }
+      } else if(o.type === 'crosswalk'){
+        c.save();
+        c.beginPath(); c.rect(-o.w/2, -o.h/2, o.w, o.h); c.clip();
+        c.fillStyle = 'rgba(245,239,226,0.5)';
+        const stripeW = 22, gap = 16;
+        for(let sx = -o.w/2; sx < o.w/2; sx += stripeW+gap){
+          c.fillRect(sx, -o.h/2, stripeW, o.h);
+        }
+        c.restore();
+      } else if(PED_TYPES.includes(o.type)){
+        const swingSpeed = o.type==='ped_child' ? 11 : o.type==='ped_elderly' ? 6 : 9;
+        const swingAmt = o.type==='ped_elderly' ? 2 : 3;
+        const swing = Math.sin(o.step*swingSpeed) * swingAmt;
+        c.fillStyle = '#151008';
+        c.beginPath(); c.ellipse(0, o.h/2-2, o.w*0.36, 2.2, 0, 0, 7); c.fill();
+        c.strokeStyle = '#3A2E22'; c.lineWidth = o.type==='ped_child' ? 2 : 2.4; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(-2.2, 2); c.lineTo(-2.2+swing*0.4, o.h/2-2); c.stroke();
+        c.beginPath(); c.moveTo(2.2, 2); c.lineTo(2.2-swing*0.4, o.h/2-2); c.stroke();
+        if(o.type === 'ped_elderly'){
+          c.strokeStyle = '#8A8071'; c.lineWidth = 1.6;
+          c.beginPath(); c.moveTo(4, -2); c.lineTo(6, o.h/2-1); c.stroke();
+        }
+        const bodyColor = o.type==='ped_child' ? '#E85B4A' : o.type==='ped_elderly' ? '#7C8A93' : '#F5D95A';
+        const headColor = o.type==='ped_elderly' ? '#DDD7CC' : '#E8C77A';
+        const bodyW = o.type==='ped_child' ? 8 : 9, bodyH = o.type==='ped_child' ? 8 : 10;
+        const headR = o.type==='ped_child' ? 4.6 : 4;
+        const headY = o.type==='ped_elderly' ? -8 : -10;
+        c.fillStyle = bodyColor;
+        c.beginPath(); c.roundRect(-bodyW/2, -6, bodyW, bodyH, 3); c.fill();
+        c.fillStyle = headColor;
+        c.beginPath(); c.arc(o.type==='ped_elderly' ? 1 : 0, headY, headR, 0, 7); c.fill();
+      } else if(o.type === 'bear'){
+        const swing = Math.sin(o.step*8);
+        c.save();
+        c.scale(o.facing || 1, 1);
+        c.fillStyle = 'rgba(0,0,0,0.25)';
+        c.beginPath(); c.ellipse(0, 14, 18, 4, 0, 0, 7); c.fill();
+        c.strokeStyle = '#332216'; c.lineWidth = 5; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(-10, 6); c.lineTo(-10 - swing*3, 15); c.stroke();
+        c.beginPath(); c.moveTo(9, 6); c.lineTo(9 + swing*3, 15); c.stroke();
+        c.fillStyle = '#5A4030';
+        c.beginPath(); c.ellipse(0, 0, 19, 11, 0, 0, 7); c.fill();
+        c.strokeStyle = '#3E2A1D'; c.lineWidth = 5.5; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(-10, 7); c.lineTo(-10 + swing*3, 16); c.stroke();
+        c.beginPath(); c.moveTo(9, 7); c.lineTo(9 - swing*3, 16); c.stroke();
+        c.fillStyle = '#4A3222';
+        c.beginPath(); c.arc(20, -3, 9, 0, 7); c.fill();
+        c.beginPath(); c.arc(16, -11, 3.6, 0, 7); c.fill();
+        c.fillStyle = '#5A4030';
+        c.beginPath(); c.ellipse(27, -1, 4.5, 3.2, 0, 0, 7); c.fill();
+        c.fillStyle = '#2A1C12';
+        c.beginPath(); c.arc(30, -1, 1.6, 0, 7); c.fill();
+        c.fillStyle = '#4A3222';
+        c.beginPath(); c.arc(-19, -3, 3, 0, 7); c.fill();
+        c.restore();
+      } else if(o.type === 'rabbit'){
+        const arcH = o.hopState === 'hopping' ? Math.sin(Math.min(1,o.hopProgress)*Math.PI) * 9 : 0;
+        c.save();
+        c.scale(o.facing || 1, 1);
+        c.translate(0, -arcH);
+        c.fillStyle = 'rgba(0,0,0,0.22)';
+        c.beginPath(); c.ellipse(0, 7+arcH, 7, 2.4, 0, 0, 7); c.fill();
+        c.fillStyle = '#F5EFE2';
+        c.beginPath(); c.ellipse(0, 2, 7, 5.5, 0, 0, 7); c.fill();
+        c.beginPath(); c.arc(4, -3, 4.2, 0, 7); c.fill();
+        c.beginPath(); c.ellipse(3, -11, 1.6, 6, -0.2, 0, 7); c.fill();
+        c.beginPath(); c.ellipse(7, -10, 1.6, 6, 0.15, 0, 7); c.fill();
+        c.fillStyle = '#E8A9A0';
+        c.beginPath(); c.ellipse(3, -11, 0.8, 4, -0.2, 0, 7); c.fill();
+        c.beginPath(); c.ellipse(7, -10, 0.8, 4, 0.15, 0, 7); c.fill();
+        c.fillStyle = '#FFFFFF';
+        c.beginPath(); c.arc(-6, 3, 2.2, 0, 7); c.fill();
+        c.fillStyle = '#151008';
+        c.beginPath(); c.arc(6, -3.5, 0.9, 0, 7); c.fill();
+        c.restore();
+      } else if(FLOAT_PED_TYPES.includes(o.type)){
+        const bob = Math.sin((o.step||0)*2.2) * 2.5;
+        c.save();
+        c.translate(0, bob);
+
+        // gentle expanding ripples on the water around the float
+        const rt = (o.step||0) * 0.6;
+        for(let i=0;i<2;i++){
+          const rp = (rt + i*0.5) % 1;
+          c.strokeStyle = `rgba(210,235,240,${0.32*(1-rp)})`;
+          c.lineWidth = 1.3;
+          c.beginPath(); c.ellipse(0, o.h*0.42, o.w*(0.5+rp*0.55), 3+rp*2.2, 0, 0, 7); c.stroke();
+        }
+        c.fillStyle = 'rgba(80,140,150,0.32)';
+        c.beginPath(); c.ellipse(0, o.h*0.42, o.w*0.62, 4, 0, 0, 7); c.fill();
+
+        const ringColor = o.type==='float_child' ? '#E8674F' : '#F5A03D';
+        const ringDark = o.type==='float_child' ? '#B84634' : '#C97A1F';
+        const R = o.w*0.44;
+
+        // inflatable ring: dark base, bright top coat, segment highlights, valve nub
+        c.strokeStyle = ringDark; c.lineWidth = 7;
+        c.beginPath(); c.arc(0, o.h*0.14, R, 0, 7); c.stroke();
+        c.strokeStyle = ringColor; c.lineWidth = 5;
+        c.beginPath(); c.arc(0, o.h*0.14, R, 0, 7); c.stroke();
+        c.strokeStyle = '#FFE9C7'; c.lineWidth = 2;
+        for(let a=0; a<Math.PI*2; a+=Math.PI/4){
+          c.beginPath(); c.arc(0, o.h*0.14, R, a, a+Math.PI/8); c.stroke();
+        }
+        c.fillStyle = ringDark;
+        c.beginPath(); c.arc(R*0.7, o.h*0.14+R*0.7, 1.7, 0, 7); c.fill();
+
+        // arms draped over the sides of the tube
+        const skinColor = '#E8C77A';
+        c.fillStyle = skinColor;
+        c.beginPath(); c.ellipse(-R*0.78, o.h*0.05, 3.2, 2, -0.3, 0, 7); c.fill();
+        c.beginPath(); c.ellipse(R*0.78, o.h*0.05, 3.2, 2, 0.3, 0, 7); c.fill();
+
+        // bare-chested torso, skin-toned to match the head — no swimsuit top
+        c.fillStyle = skinColor;
+        c.beginPath(); c.roundRect(-4, -7, 8, 10, 3); c.fill();
+        // a couple of shading lines to read as a bare chest rather than a flat shape
+        c.strokeStyle = 'rgba(0,0,0,0.18)'; c.lineWidth = 0.7;
+        c.beginPath(); c.moveTo(0,-5); c.lineTo(0,1); c.stroke();
+        c.beginPath(); c.moveTo(-2.2,-4); c.lineTo(-1,-1); c.stroke();
+        c.beginPath(); c.moveTo(2.2,-4); c.lineTo(1,-1); c.stroke();
+
+        // head
+        c.fillStyle = skinColor;
+        c.beginPath(); c.arc(0, -10, o.type==='float_child' ? 4.4 : 3.8, 0, 7); c.fill();
+
+        if(o.type === 'float_adult'){
+          // sun hat + sunglasses
+          c.fillStyle = '#F5D95A';
+          c.beginPath(); c.ellipse(0, -12.6, 6, 2.2, 0, 0, 7); c.fill();
+          c.beginPath(); c.arc(0, -13.6, 3.4, Math.PI, 0); c.fill();
+          c.fillStyle = '#151008';
+          c.fillRect(-3, -10.6, 2.4, 1.6);
+          c.fillRect(0.6, -10.6, 2.4, 1.6);
+        } else {
+          // a little tuft of hair
+          c.fillStyle = '#5A3A22';
+          c.beginPath(); c.arc(0, -13.6, 2, Math.PI, 0); c.fill();
+        }
+        c.restore();
+      } else if(o.type === 'shark'){
+        c.save();
+        c.scale(o.facing || 1, 1);
+        c.fillStyle = 'rgba(80,140,150,0.35)';
+        c.beginPath(); c.ellipse(0, 4, o.w*0.55, 5, 0, 0, 7); c.fill();
+        c.fillStyle = 'rgba(60,64,68,0.55)';
+        c.beginPath(); c.ellipse(0, 4, o.w*0.5, 6, 0, 0, 7); c.fill();
+        c.fillStyle = '#4A4E52';
+        c.beginPath();
+        c.moveTo(-6, 4); c.lineTo(4, -14); c.lineTo(10, 4);
+        c.closePath(); c.fill();
+        c.strokeStyle = 'rgba(210,235,240,0.5)'; c.lineWidth = 1.6;
+        c.beginPath(); c.moveTo(-o.w*0.5, 8); c.quadraticCurveTo(-o.w*0.2, 4, -o.w*0.5+6, 8); c.stroke();
+        c.restore();
+      } else if(o.type === 'excavator'){
+        c.fillStyle = '#F5D95A';
+        c.beginPath(); c.roundRect(-o.w/2, -o.h*0.1, o.w, o.h*0.5, 5); c.fill();
+        c.fillStyle = '#2A2622';
+        c.fillRect(-o.w/2, o.h*0.32, o.w, o.h*0.12);
+        c.fillStyle = '#E8A33D';
+        c.beginPath(); c.roundRect(-o.w*0.28, -o.h*0.42, o.w*0.5, o.h*0.36, 4); c.fill();
+        c.fillStyle = '#151008';
+        c.fillRect(-o.w*0.2, -o.h*0.36, o.w*0.3, o.h*0.2);
+        c.strokeStyle = '#B8862F'; c.lineWidth = 6; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(o.w*0.1, -o.h*0.3); c.lineTo(o.w*0.42, -o.h*0.55); c.stroke();
+        c.beginPath(); c.moveTo(o.w*0.42, -o.h*0.55); c.lineTo(o.w*0.5, -o.h*0.28); c.stroke();
+        c.fillStyle = '#7A6A4A';
+        c.beginPath(); c.arc(o.w*0.5, -o.h*0.26, 6, 0, 7); c.fill();
+        c.fillStyle = '#151008';
+        c.fillRect(-o.w/2, o.h*0.44, o.w, 5);
+        c.fillStyle = '#F5D95A';
+        for(let sx=-o.w/2; sx<o.w/2; sx+=10){ c.fillRect(sx, o.h*0.44, 5, 5); }
+      }
+  }
+
+  // Draw order matters when objects overlap. Ground zones sit at the very back, then small
+  // ground hazards, then pickups, then people/animals, then vehicles — the player's car itself
+  // is drawn last of all (see render()), so it's always on top of everything else.
+  function drawPriority(o){
+    if(o.type==='crosswalk' || o.type==='flood' || o.type==='bumpy' || o.type==='meadow') return 0;
+    if(o.type==='cone' || o.type==='rock' || o.type==='excavator') return 1;
+    if(o.pickup) return 2;
+    if(o.type==='rabbit') return 3;
+    if(PED_TYPES.includes(o.type) || FLOAT_PED_TYPES.includes(o.type)) return 4;
+    if(o.type==='bear' || o.type==='shark') return 5;
+    return 6; // cars, trucks, slowcar, fastcar, megatruck
+  }
+
+  function drawObstacles(){
+    const ordered = obstacles.slice().sort((a,b)=>drawPriority(a)-drawPriority(b));
+    ordered.forEach(o=>{
+      if(o.pickup){ drawPickup(ctx, o); return; }
+      ctx.save();
+      ctx.translate(o.x, o.y);
+      drawObstacleBody(ctx, o);
+      ctx.restore();
+    });
+  }
+
+  function drawParticles(){
+    dust.forEach(p=>{
+      ctx.fillStyle = 'rgba(199,188,166,0.55)';
+      ctx.globalAlpha = Math.max(0,p.life)*0.5;
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,7); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    particles.forEach(p=>{
+      p.x += p.vx*0.016; p.y += p.vy*0.016; p.vy += 8; p.life -= 0.035;
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = Math.max(0,p.life);
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,7); ctx.fill();
+    });
+    particles = particles.filter(p=>p.life>0);
+    ctx.globalAlpha = 1;
+  }
+
+  function drawFloaters(){
+    ctx.font = '700 16px Rajdhani, sans-serif';
+    ctx.textAlign = 'center';
+    floaters.forEach(f=>{
+      ctx.globalAlpha = Math.max(0, f.life);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y - (1-f.life)*24);
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  function render(){
+    ctx.save();
+    if(shakeTime > 0){
+      const mag = shakeMag * (shakeTime / 0.28);
+      ctx.translate((Math.random()-0.5)*mag, (Math.random()-0.5)*mag);
+    }
+    drawRoad();
+    drawHeadlightCone();
+    drawParticles();
+    drawObstacles();
+    drawCar();
+    drawFloaters();
+    if(car.inFlood){
+      ctx.fillStyle = 'rgba(40,110,140,0.12)';
+      ctx.fillRect(0, 0, W, H);
+    }
+    if(car.inMeadow){
+      ctx.fillStyle = 'rgba(90,180,90,0.1)';
+      ctx.fillRect(0, 0, W, H);
+    }
+    ctx.restore();
+  }
+
+  // ---------- Loop ----------
+  let lastT = null;
+  function loop(t){
+    if(lastT === null) lastT = t;
+    const dt = Math.min(0.033, (t - lastT)/1000);
+    lastT = t;
+
+    if(state === STATE.PLAYING){
+      update(dt);
+      distVal.textContent = Math.floor(distance) + 'm';
+      const dispMult = (car.inFlood ? FLOOD_SPEED_MULT : 1) * (car.inBumpy ? BUMPY_SPEED_MULT : 1);
+      const curSpeed = speed*dispMult;
+      spdVal.innerHTML = String(Math.floor(curSpeed*0.55)).padStart(3,'0') + '<span>km/h</span>';
+      updateEngine(curSpeed);
+    }
+    render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // ---------- Field guide ----------
+  const LEGEND = [
+    { title:'自分の車', items:[
+      { name:'マイカー', note:'人生をともにする愛車、わりと頑丈', type:'player', w:34, h:54, hp:100 },
+    ]},
+    { title:'収集アイテム', items:[
+      { name:'コイン', note:'拾っても怒られない', type:'coin', w:16, h:16, money:100 },
+      { name:'紙幣', note:'拾っても怒られない', type:'bill', w:26, h:16, money:1000 },
+      { name:'修理キット', note:'なぜかよく落ちている', type:'repair', w:22, h:22, heal:42 },
+    ]},
+    { title:'障害物', items:[
+      { name:'コーン', note:'ぶつかるだけ損', type:'cone', w:22, h:26, dmg:2 },
+      { name:'岩', note:'ぶつかると痛い、たまにダイヤモンド(+¥5,000)が含まれている', type:'rock', w:46, h:34, diamond:true, dmg:22, money:5000 },
+      { name:'ショベルカー', note:'誰も乗っていない', type:'excavator', w:52, h:60, dmg:32, money:-5000 },
+    ]},
+    { title:'対向車両', items:[
+      { name:'小型対向車', note:'多少賠償する', type:'car', w:40, h:58, dmg:26, money:-3000 },
+      { name:'大型対向車', note:'多少賠償される', type:'truck', w:58, h:88, dmg:38, money:6000 },
+      { name:'無保険巨大トラック', note:'ぶつかったらおしまい', type:'megatruck', w:92, h:140, dmg:65 },
+    ]},
+    { title:'同方向の車', items:[
+      { name:'先行車', note:'追突したらこちらが悪い', type:'slowcar', w:40, h:56, dmg:26, money:-3000 },
+      { name:'後続車', note:'追突されたらあちらが悪い', type:'fastcar', w:40, h:58, dmg:24, money:4000 },
+    ]},
+    { title:'人間', items:[
+      { name:'一般市民', note:'ぶつかると慰謝料', type:'ped_adult', w:14, h:22, dmg:9, money:-9000 },
+      { name:'子ども', note:'ぶつかってはならない', type:'ped_child', w:11, h:15, dmg:6, money:-12000 },
+      { name:'老人', note:'ぶつからないほうが良い', type:'ped_elderly', w:14, h:21, dmg:9, money:-6000 },
+      { name:'浮輪の一般市民', note:'頭がおかしい', type:'float_adult', w:24, h:24, dmg:9, money:-9000 },
+      { name:'浮輪のこども', note:'非常識、親が悪い', type:'float_child', w:20, h:20, dmg:6, money:-12000 },
+    ]},
+    { title:'動物', items:[
+      { name:'クマ', note:'懸賞金がもらえる', type:'bear', w:58, h:32, dmg:30, money:12000 },
+      { name:'サメ', note:'懸賞金がもらえる', type:'shark', w:40, h:22, dmg:34, money:15000 },
+      { name:'うさぎ', note:'動くぶん、コーンより邪魔', type:'rabbit', w:16, h:16, dmg:8, hopState:'idle', hopProgress:0 },
+    ]},
+    { title:'路面', items:[
+      { name:'横断歩道', note:'人間がよく通行する', type:'crosswalk', w:70, h:40 },
+      { name:'水没路面', note:'水捌けが悪い', type:'flood', w:80, h:44, dps:4 },
+      { name:'デコボコ悪路', note:'自治体の怠慢', type:'bumpy', w:80, h:44, dps:3 },
+      { name:'草原', note:'動物たちが駆け回り、愛車も癒されているよう', type:'meadow', w:80, h:44, hps:12 },
+    ]},
+  ];
+
+  function legendMoneyStr(n){ return n > 0 ? '+' + fmtMoney(n) : fmtMoney(n); }
+
+  function renderLegend(){
+    const list = document.getElementById('legendList');
+    list.innerHTML = '';
+    const ICON_SIZE = 44;
+    LEGEND.forEach(group=>{
+      const groupTitle = document.createElement('div');
+      groupTitle.className = 'legendGroup-title';
+      groupTitle.textContent = group.title;
+      list.appendChild(groupTitle);
+
+      group.items.forEach(it=>{
+        const row = document.createElement('div');
+        row.className = 'legendItem';
+
+        const iconCanvas = document.createElement('canvas');
+        iconCanvas.className = 'legendSwatch';
+        const dpi = Math.min(window.devicePixelRatio || 1, 2);
+        iconCanvas.width = ICON_SIZE * dpi;
+        iconCanvas.height = ICON_SIZE * dpi;
+        const ic = iconCanvas.getContext('2d');
+        ic.setTransform(dpi,0,0,dpi,0,0);
+        ic.translate(ICON_SIZE/2, ICON_SIZE/2);
+        const scale = Math.min((ICON_SIZE-10) / it.w, (ICON_SIZE-10) / it.h);
+        ic.scale(scale, scale);
+        const fakeO = { w: it.w, h: it.h, type: it.type, diamond: !!it.diamond, step: 1.1, facing: 1, dirX: 1,
+          spots: it.type==='bumpy' ? [{rx:-0.28,ry:-0.2,r:9},{rx:0.22,ry:0.05,r:7},{rx:-0.05,ry:0.3,r:8}] : undefined };
+        if(it.type === 'coin' || it.type === 'bill' || it.type === 'repair'){
+          drawPickup(ic, Object.assign(fakeO, { x:0, y:0, pickup:true }));
+        } else if(it.type === 'player'){
+          drawPlayerCarIcon(ic, it.w, it.h);
+        } else {
+          drawObstacleBody(ic, fakeO);
+        }
+
+        const info = document.createElement('div');
+        info.className = 'legendInfo';
+        const nameEl = document.createElement('div');
+        nameEl.className = 'legendName';
+        nameEl.textContent = it.name;
+        const noteEl = document.createElement('div');
+        noteEl.className = 'legendNote';
+        noteEl.textContent = it.note;
+        info.appendChild(nameEl);
+        info.appendChild(noteEl);
+
+        const stats = document.createElement('div');
+        stats.className = 'legendStats';
+        if(it.dmg){
+          stats.innerHTML += `<div class="legendStat"><div class="v dmg">-${it.dmg}</div><div class="k">DMG</div></div>`;
+        }
+        if(it.money){
+          const cls = it.money > 0 ? 'pos' : 'negv';
+          stats.innerHTML += `<div class="legendStat"><div class="v ${cls}">${legendMoneyStr(it.money)}</div><div class="k">MONEY</div></div>`;
+        }
+        if(it.heal){
+          stats.innerHTML += `<div class="legendStat"><div class="v heal">+${it.heal}</div><div class="k">HP</div></div>`;
+        }
+        if(it.dps){
+          stats.innerHTML += `<div class="legendStat"><div class="v dmg">-${it.dps}/s</div><div class="k">DPS</div></div>`;
+        }
+        if(it.hps){
+          stats.innerHTML += `<div class="legendStat"><div class="v heal">+${it.hps}/s</div><div class="k">HPS</div></div>`;
+        }
+        if(it.hp){
+          stats.innerHTML += `<div class="legendStat"><div class="v">${it.hp}</div><div class="k">HP</div></div>`;
+        }
+
+        row.appendChild(iconCanvas);
+        row.appendChild(info);
+        row.appendChild(stats);
+        list.appendChild(row);
+      });
+    });
+  }
+  renderLegend();
+
+  // ---------- Screen flow ----------
+  document.getElementById('startBtn').addEventListener('click', ()=>{
+    sfxClick();
+    resetGame();
+    state = STATE.PLAYING;
+    startScreen.classList.add('hidden');
+    hint.classList.add('hidden');
+    startEngine();
+    startBGM();
+  });
+  document.getElementById('retryBtn').addEventListener('click', ()=>{
+    sfxClick();
+    resetGame();
+    state = STATE.PLAYING;
+    overScreen.classList.add('hidden');
+    startEngine();
+    startBGM();
+  });
+  document.getElementById('legendBtn').addEventListener('click', ()=>{
+    sfxClick();
+    startScreen.classList.add('hidden');
+    document.getElementById('legendScreen').classList.remove('hidden');
+  });
+  document.getElementById('legendBackBtn').addEventListener('click', ()=>{
+    sfxClick();
+    document.getElementById('legendScreen').classList.add('hidden');
+    startScreen.classList.remove('hidden');
+  });
+  document.getElementById('titleBtn').addEventListener('click', ()=>{
+    sfxClick();
+    stopEngine();
+    stopBGM();
+    state = STATE.READY;
+    overScreen.classList.add('hidden');
+    startScreen.classList.remove('hidden');
+    hint.classList.remove('hidden');
+  });
+  document.getElementById('overLegendBtn').addEventListener('click', ()=>{
+    sfxClick();
+    overScreen.classList.add('hidden');
+    document.getElementById('legendScreen').classList.remove('hidden');
+  });
+
+  const muteBtn = document.getElementById('muteBtn');
+  muteBtn.addEventListener('click', ()=>{
+    ensureAudio();
+    muted = !muted;
+    muteBtn.textContent = muted ? '🔇' : '🔊';
+    muteBtn.classList.toggle('muted', muted);
+    if(!muted) sfxClick();
+  });
+
+  resetGame();
+})();
+</script>
+</body>
+</html>
